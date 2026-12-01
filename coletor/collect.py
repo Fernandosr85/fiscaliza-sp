@@ -1,0 +1,600 @@
+#!/usr/bin/env python3
+"""Fiscaliza SP: collector for São Paulo municipal contracts published on PNCP.
+
+Standard library only (Python 3.10+). Typical use:
+
+    python coletor/collect.py                     # incremental update (last 45 days)
+    python coletor/collect.py --inicio 2021-01-01 # full backfill
+    python coletor/collect.py --amostra           # rebuild site data from the bundled real sample
+
+Outputs (written atomically to ./data):
+    contratos.json  full dataset consumed by the website
+    meta.json       run summary (coverage, pending details, errors)
+    contratos.csv   spreadsheet-friendly export (semicolon, UTF-8 BOM)
+    novos.xml       RSS feed with the most recently published contracts
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import io
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent
+DATA_DIR = REPO / "data"
+ORGAOS_FILE = ROOT / "orgaos.json"
+SAMPLE_FILE = ROOT / "amostra_pncp.json"
+
+API_CONSULTA = "https://pncp.gov.br/api/consulta/v1"
+API_PNCP = "https://pncp.gov.br/api/pncp/v1"
+DEFAULT_SITE_URL = "https://fernandosr85.github.io/fiscaliza-sp/"
+USER_AGENT = "FiscalizaSP/0.2 (+https://github.com/Fernandosr85/fiscaliza-sp; public-interest research)"
+
+IBGE_SAO_PAULO = "3550308"
+BACKFILL_START = dt.date(2021, 1, 1)
+WINDOW_DAYS = 90
+PAGE_SIZE = 500
+TZ_SP = dt.timezone(dt.timedelta(hours=-3))
+
+CONTRACT_ID = re.compile(r"(\d{14})-2-(\d+)/(\d{4})")
+PURCHASE_ID = re.compile(r"(\d{14})-1-(\d+)/(\d{4})")
+
+# Fields filled by the detail step; preserved when a contract is re-collected.
+DETAIL_FIELDS = ("termos", "arquivos", "modalidade", "amparo", "valor_homologado",
+                 "detalhes_em", "detalhes_ref")
+
+
+def log(*parts):
+    print(*parts, flush=True)
+
+
+# --------------------------------------------------------------------------- HTTP
+
+class Api:
+    """Small PNCP client with retries, polite delay and request counting."""
+
+    def __init__(self, delay: float = 0.3, opener=urllib.request.urlopen, sleep=time.sleep):
+        self.delay = delay
+        self.opener = opener
+        self.sleep = sleep
+        self.requests = 0
+
+    def get(self, url: str, params: dict | None = None):
+        """Return parsed JSON, or None for 204/404 (no content)."""
+        if params:
+            url = url + "?" + urllib.parse.urlencode(params)
+        last_error = None
+        for attempt in range(5):
+            if self.requests:
+                self.sleep(self.delay)
+            self.requests += 1
+            try:
+                req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                                           "User-Agent": USER_AGENT})
+                with self.opener(req, timeout=60) as resp:
+                    if resp.status == 204:
+                        return None
+                    body = resp.read()
+                    return json.loads(body) if body.strip() else None
+            except urllib.error.HTTPError as exc:
+                if exc.code in (204, 404):
+                    return None
+                if exc.code not in (429, 500, 502, 503, 504):
+                    raise
+                last_error = exc
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                wait = float(retry_after) if retry_after and retry_after.isdigit() else 2 ** attempt * 2
+            except (OSError, ValueError) as exc:
+                last_error = exc
+                wait = 2 ** attempt * 2
+            log(f"  tentativa {attempt + 1} falhou ({last_error}); nova tentativa em {wait:.0f}s")
+            self.sleep(wait)
+        raise RuntimeError(f"Falha ao consultar {url}: {last_error}")
+
+
+# --------------------------------------------------------------------------- normalization
+
+def digits(value) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def text(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def day(value) -> str:
+    value = str(value or "")
+    return value[:10] if re.match(r"\d{4}-\d{2}-\d{2}", value) else ""
+
+
+def money(value):
+    if value is None or value == "":
+        return None
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def compact(record: dict) -> dict:
+    """Drop empty values so the published JSON stays small."""
+    return {k: v for k, v in record.items() if v not in (None, "", [], {})}
+
+
+def public_supplier(x: dict, name_key="nomeRazaoSocialFornecedor", id_key="niFornecedor",
+                    type_key="tipoPessoa"):
+    """Return (name, cnpj) safe to publish.
+
+    Companies (PJ) are shown with CNPJ. Foreign suppliers (PE) keep only the name.
+    Individuals (PF) are never republished: neither name nor CPF.
+    """
+    kind = str(x.get(type_key) or "").upper()
+    ni = digits(x.get(id_key))
+    name = text(x.get(name_key))
+    if kind == "PJ" or (not kind and len(ni) == 14):
+        return name, ni if len(ni) == 14 else ""
+    if kind == "PE":
+        return name, ""
+    if name or ni:
+        return "Pessoa física (identificação omitida)", ""
+    return "", ""
+
+
+def parse_contract_id(ident: str):
+    m = CONTRACT_ID.fullmatch(ident or "")
+    if not m:
+        raise ValueError(f"Identificador PNCP inesperado: {ident!r}")
+    return m[1], int(m[2]), int(m[3])  # cnpj, sequencial, ano
+
+
+def official_url(ident: str) -> str:
+    cnpj, seq, year = parse_contract_id(ident)
+    return f"https://pncp.gov.br/app/contratos/{cnpj}/{year}/{seq}"
+
+
+def purchase_url(ident: str) -> str:
+    m = PURCHASE_ID.fullmatch(ident or "")
+    return f"https://pncp.gov.br/app/editais/{m[1]}/{m[3]}/{int(m[2])}" if m else ""
+
+
+def normalize_contract(x: dict) -> dict:
+    ident = x.get("numeroControlePNCP") or x.get("numeroControlePncp") or ""
+    cnpj_org, _, _ = parse_contract_id(ident)
+    org = x.get("orgaoEntidade") or {}
+    unit = x.get("unidadeOrgao") or {}
+    supplier, supplier_cnpj = public_supplier(x)
+    updated = str(x.get("dataAtualizacao") or x.get("dataPublicacaoPncp") or "")
+    purchase = str(x.get("numeroControlePncpCompra") or "")
+    return compact(dict(
+        id=ident,
+        numero=text(x.get("numeroContratoEmpenho")),
+        processo=text(x.get("processo")),
+        orgao=text(org.get("razaoSocial")) or cnpj_org,
+        orgao_cnpj=cnpj_org,
+        unidade=text(unit.get("nomeUnidade")),
+        municipio=text(unit.get("municipioNome")),
+        fornecedor=supplier,
+        cnpj=supplier_cnpj,
+        objeto=text(x.get("objetoContrato")),
+        info=text(x.get("informacaoComplementar")),
+        categoria=text((x.get("categoriaProcesso") or {}).get("nome")),
+        tipo=text((x.get("tipoContrato") or {}).get("nome")),
+        valor_inicial=money(x.get("valorInicial")),
+        valor_global=money(x.get("valorGlobal")),
+        valor_parcela=money(x.get("valorParcela")),
+        parcelas=x.get("numeroParcelas") if isinstance(x.get("numeroParcelas"), int) else None,
+        assinatura=day(x.get("dataAssinatura")),
+        inicio=day(x.get("dataVigenciaInicio")),
+        fim=day(x.get("dataVigenciaFim")),
+        publicacao=day(x.get("dataPublicacaoPncp")),
+        atualizacao=updated,
+        atualizacao_global=str(x.get("dataAtualizacaoGlobal") or updated),
+        compra=purchase if PURCHASE_ID.fullmatch(purchase) else "",
+        compra_url=purchase_url(purchase),
+        url=official_url(ident),
+    ))
+
+
+def normalize_amendment(t: dict) -> dict:
+    supplier, supplier_cnpj = public_supplier(t)
+    flags = [label for key, label in (("qualificacaoAcrescimoSupressao", "valor"),
+                                      ("qualificacaoVigencia", "prazo"),
+                                      ("qualificacaoFornecedor", "fornecedor"),
+                                      ("qualificacaoReajuste", "reajuste")) if t.get(key) is True]
+    days = t.get("prazoAditadoDias")
+    return compact(dict(
+        numero=text(t.get("numeroTermoContrato")),
+        tipo=text(t.get("tipoTermoContratoNome")) or "Termo",
+        objeto=text(t.get("objetoTermoContrato") or t.get("informativoObservacao")),
+        assinatura=day(t.get("dataAssinatura")),
+        publicacao=day(t.get("dataPublicacaoPncp")),
+        fim=day(t.get("dataVigenciaFim")),
+        valor_global=money(t.get("valorGlobal")),
+        valor_acrescido=money(t.get("valorAcrescido")),
+        prazo_dias=days if isinstance(days, int) and days else None,
+        altera=flags,
+        fornecedor=supplier,
+        cnpj=supplier_cnpj,
+    ))
+
+
+def normalize_file(a: dict) -> dict | None:
+    url = str(a.get("url") or a.get("uri") or "")
+    if not url.startswith("https://pncp.gov.br/"):
+        return None
+    return compact(dict(titulo=text(a.get("titulo")) or "Documento",
+                        tipo=text(a.get("tipoDocumentoNome")),
+                        data=day(a.get("dataPublicacaoPncp")),
+                        url=url))
+
+
+def as_list(payload):
+    if payload is None:
+        return []
+    if isinstance(payload, dict):
+        payload = payload.get("data") or []
+    return payload if isinstance(payload, list) else []
+
+
+def apply_details(record: dict, termos, arquivos, compra, when: str) -> dict:
+    record = dict(record)
+    record["termos"] = sorted((normalize_amendment(t) for t in as_list(termos)),
+                              key=lambda t: (t.get("assinatura", ""), t.get("numero", "")))
+    record["arquivos"] = [f for f in (normalize_file(a) for a in as_list(arquivos)) if f]
+    if isinstance(compra, dict):
+        record["modalidade"] = text(compra.get("modalidadeNome"))
+        record["amparo"] = text((compra.get("amparoLegal") or {}).get("nome"))
+        record["valor_homologado"] = money(compra.get("valorTotalHomologado"))
+    record["detalhes_em"] = when
+    record["detalhes_ref"] = record.get("atualizacao_global", "")
+    return compact(record)
+
+
+# --------------------------------------------------------------------------- collection
+
+def windows(start: dt.date, end: dt.date, size: int = WINDOW_DAYS):
+    while start <= end:
+        stop = min(end, start + dt.timedelta(days=size - 1))
+        yield start, stop
+        start = stop + dt.timedelta(days=1)
+
+
+def iter_pages(api: Api, params: dict, max_pages: int | None = None):
+    page = 1
+    while True:
+        result = api.get(f"{API_CONSULTA}/contratos", dict(params, pagina=page, tamanhoPagina=PAGE_SIZE))
+        if result is None:
+            return
+        if not isinstance(result.get("data"), list):
+            raise ValueError("Resposta inesperada do PNCP (campo 'data' ausente).")
+        yield result["data"]
+        total = int(result.get("totalPaginas") or 1)
+        if page >= total or (max_pages and page >= max_pages):
+            return
+        page += 1
+
+
+def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict) -> dict:
+    rows = {}
+    for a, b in windows(start, end):
+        params = dict(dataInicial=a.strftime("%Y%m%d"), dataFinal=b.strftime("%Y%m%d"), cnpjOrgao=cnpj)
+        for page in iter_pages(api, params):
+            for x in page:
+                try:
+                    r = normalize_contract(x)
+                except ValueError as exc:
+                    stats["ignorados"] += 1
+                    log("  ignorado:", exc)
+                    continue
+                if r["orgao_cnpj"] != cnpj:
+                    stats["ignorados"] += 1
+                    log(f"  ignorado: órgão {r['orgao_cnpj']} diferente do solicitado {cnpj}")
+                    continue
+                old = rows.get(r["id"])
+                if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
+                    rows[r["id"]] = r
+        log(f"{cnpj} {a}..{b}: {len(rows)} contratos únicos até aqui")
+    return rows
+
+
+def is_sp_municipal_executive(x: dict) -> bool:
+    org = x.get("orgaoEntidade") or {}
+    unit = x.get("unidadeOrgao") or {}
+    return (org.get("esferaId") == "M" and org.get("poderId") == "E"
+            and str(unit.get("codigoIbge") or "") == IBGE_SAO_PAULO)
+
+
+def discover_orgs(api: Api, days: list[dt.date], known: dict, max_pages: int) -> dict:
+    """Scan nationwide publications on the given days and return new São Paulo municipal CNPJs."""
+    found = {}
+    for d in days:
+        params = dict(dataInicial=d.strftime("%Y%m%d"), dataFinal=d.strftime("%Y%m%d"))
+        pages = 0
+        for page in iter_pages(api, params, max_pages=max_pages):
+            pages += 1
+            for x in page:
+                if not is_sp_municipal_executive(x):
+                    continue
+                cnpj = digits((x.get("orgaoEntidade") or {}).get("cnpj"))
+                if len(cnpj) == 14 and cnpj not in known and cnpj not in found:
+                    found[cnpj] = {"nome": text((x.get("orgaoEntidade") or {}).get("razaoSocial")) or cnpj,
+                                   "origem": f"descoberto automaticamente em publicações de {d.isoformat()}"}
+        log(f"descoberta {d}: {pages} páginas lidas, {len(found)} CNPJs novos até aqui")
+    return found
+
+
+def merge(base: dict, fresh: dict) -> dict:
+    """Merge freshly collected contracts into the existing base, keeping fetched details."""
+    out = dict(base)
+    for ident, new in fresh.items():
+        old = out.get(ident)
+        if old and old.get("atualizacao", "") > new.get("atualizacao", ""):
+            continue
+        merged = dict(new)
+        if old:
+            for key in DETAIL_FIELDS:
+                if key in old:
+                    merged[key] = old[key]
+        out[ident] = merged
+    return out
+
+
+def needs_details(r: dict) -> bool:
+    return r.get("detalhes_ref") != r.get("atualizacao_global") or "detalhes_em" not in r
+
+
+def fetch_details(api: Api, record: dict, when: str) -> dict:
+    cnpj, seq, year = parse_contract_id(record["id"])
+    base = f"{API_PNCP}/orgaos/{cnpj}/contratos/{year}/{seq}"
+    termos = api.get(f"{base}/termos")
+    arquivos = api.get(f"{base}/arquivos")
+    compra = None
+    m = PURCHASE_ID.fullmatch(record.get("compra", ""))
+    if m:
+        compra = api.get(f"{API_CONSULTA}/orgaos/{m[1]}/compras/{m[3]}/{int(m[2])}")
+    return apply_details(record, termos, arquivos, compra, when)
+
+
+# --------------------------------------------------------------------------- outputs
+
+def sort_records(records):
+    return sorted(records, key=lambda r: (r.get("publicacao", ""), r.get("id", "")), reverse=True)
+
+
+def safe_cell(value) -> str:
+    """Neutralize spreadsheet formula injection."""
+    s = "" if value is None else str(value)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "fornecedor", "cnpj",
+              "objeto", "categoria", "tipo", "modalidade", "valor_inicial", "valor_global",
+              "assinatura", "inicio", "fim", "publicacao", "compra", "url"]
+
+
+def to_csv(records) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_ALL)
+    w.writerow(CSV_FIELDS)
+    for r in records:
+        w.writerow([safe_cell(r.get(k)) for k in CSV_FIELDS])
+    return "﻿" + buf.getvalue()
+
+
+def to_rss(records, site_url: str, generated: dt.datetime, limit: int = 50) -> str:
+    def brl(v):
+        if v is None:
+            return "valor não informado"
+        return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    items = []
+    for r in records[:limit]:
+        link = site_url + "#/contrato/" + urllib.parse.quote(r["id"], safe="")
+        title = f"{r.get('fornecedor') or 'Fornecedor não informado'} · {brl(r.get('valor_global'))}"
+        desc = f"{r.get('orgao', '')}: {r.get('objeto', '')}"
+        pub = r.get("publicacao")
+        pub_rfc = (dt.datetime.fromisoformat(pub).replace(tzinfo=TZ_SP).strftime("%a, %d %b %Y 00:00:00 -0300")
+                   if pub else "")
+        items.append(
+            "<item>"
+            f"<title>{xml_escape(title)}</title>"
+            f"<link>{xml_escape(link)}</link>"
+            f"<guid isPermaLink=\"false\">{xml_escape(r['id'])}</guid>"
+            f"<description>{xml_escape(desc[:600])}</description>"
+            + (f"<pubDate>{pub_rfc}</pubDate>" if pub_rfc else "")
+            + "</item>")
+    return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel>"
+            "<title>Fiscaliza SP · novos contratos publicados</title>"
+            f"<link>{xml_escape(site_url)}</link>"
+            "<description>Contratos da Prefeitura de São Paulo publicados no PNCP. Projeto independente e apartidário.</description>"
+            "<language>pt-BR</language>"
+            f"<lastBuildDate>{generated.strftime('%a, %d %b %Y %H:%M:%S +0000')}</lastBuildDate>"
+            + "".join(items) + "</channel></rss>\n")
+
+
+def write_atomic(path: Path, content: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+
+def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: dict,
+                  site_url: str, errors: list, generated: dt.datetime | None = None):
+    generated = generated or dt.datetime.now(dt.timezone.utc)
+    records = sort_records(records)
+    org_names = {c: (v.get("nome") if isinstance(v, dict) else str(v)) for c, v in orgs.items()}
+    dataset = {
+        "versao": 2,
+        "modo": mode,
+        "gerado_em": generated.isoformat(timespec="seconds"),
+        "fonte": "Portal Nacional de Contratações Públicas (PNCP) · https://pncp.gov.br",
+        "periodo": period,
+        "orgaos": org_names,
+        "total": len(records),
+        "registros": records,
+    }
+    per_org = {}
+    for r in records:
+        per_org[r["orgao_cnpj"]] = per_org.get(r["orgao_cnpj"], 0) + 1
+    meta = {
+        "gerado_em": dataset["gerado_em"],
+        "modo": mode,
+        "periodo": period,
+        "total": len(records),
+        "orgaos_consultados": len(orgs),
+        "contratos_por_orgao": per_org,
+        "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
+        "publicacao_mais_recente": records[0].get("publicacao") if records else None,
+        "erros": errors,
+    }
+    write_atomic(out_dir / "contratos.json",
+                 json.dumps(dataset, ensure_ascii=False, separators=(",", ":")))
+    write_atomic(out_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+    write_atomic(out_dir / "contratos.csv", to_csv(records))
+    write_atomic(out_dir / "novos.xml", to_rss(records, site_url, generated))
+    return meta
+
+
+def load_dataset(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log("aviso: base existente ilegível; começando do zero")
+        return {}
+
+
+def build_from_sample(sample: dict) -> list:
+    details = sample.get("detalhes") or {}
+    when = sample.get("consultado_em", "")
+    out = []
+    for x in sample["contratos"]:
+        r = normalize_contract(x)
+        d = details.get(r["id"])
+        if d:
+            r = apply_details(r, d.get("termos"), d.get("arquivos"), d.get("compra"), when)
+        out.append(r)
+    return out
+
+
+# --------------------------------------------------------------------------- main
+
+def today_sp() -> dt.date:
+    return dt.datetime.now(TZ_SP).date()
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description="Coleta contratos municipais de São Paulo no PNCP.")
+    p.add_argument("--inicio", type=dt.date.fromisoformat, help="data inicial de publicação (AAAA-MM-DD)")
+    p.add_argument("--fim", type=dt.date.fromisoformat, help="data final de publicação (padrão: hoje)")
+    p.add_argument("--dias", type=int, default=45, help="janela da atualização incremental (padrão: 45)")
+    p.add_argument("--substituir", action="store_true", help="ignora a base existente em vez de mesclar")
+    p.add_argument("--amostra", action="store_true", help="gera a base a partir da amostra real incluída")
+    p.add_argument("--max-detalhes", type=int, default=600,
+                   help="máximo de contratos com aditivos/documentos buscados por execução (padrão: 600)")
+    p.add_argument("--descobrir-dias", type=int, default=0,
+                   help="varre N dias recentes de publicações nacionais para descobrir novos CNPJs municipais")
+    p.add_argument("--max-paginas-descoberta", type=int, default=40)
+    p.add_argument("--atraso", type=float, default=0.3, help="pausa entre requisições, em segundos")
+    p.add_argument("--saida", type=Path, default=DATA_DIR)
+    p.add_argument("--site-url", default=os.environ.get("FISCALIZA_SITE_URL", DEFAULT_SITE_URL))
+    return p.parse_args(argv)
+
+
+def main(argv=None, api: Api | None = None) -> int:
+    a = parse_args(argv)
+    site_url = a.site_url if a.site_url.endswith("/") else a.site_url + "/"
+    orgs = json.loads(ORGAOS_FILE.read_text(encoding="utf-8"))
+    bad = [c for c in orgs if not re.fullmatch(r"\d{14}", c)]
+    if bad:
+        raise SystemExit(f"CNPJs inválidos em orgaos.json: {bad}")
+
+    if a.amostra:
+        sample = json.loads(SAMPLE_FILE.read_text(encoding="utf-8"))
+        records = build_from_sample(sample)
+        meta = write_outputs(a.saida, records, orgs, "amostra",
+                             {"inicio": None, "fim": sample.get("consultado_em")}, site_url, [])
+        log(f"Base de amostra gerada: {meta['total']} contratos em {a.saida}")
+        return 0
+
+    api = api or Api(delay=a.atraso)
+    end = a.fim or today_sp()
+    existing = {} if a.substituir else load_dataset(a.saida / "contratos.json")
+    base = {} if existing.get("modo") != "pncp" else {r["id"]: r for r in existing.get("registros", [])}
+    if a.inicio:
+        start = a.inicio
+    elif not base:
+        start = BACKFILL_START
+        log("Base vazia ou de amostra: coleta completa desde", start)
+    else:
+        start = end - dt.timedelta(days=a.dias)
+    if start > end:
+        raise SystemExit("Data inicial posterior à final.")
+
+    errors = []
+    plan = {cnpj: start for cnpj in orgs}
+
+    if a.descobrir_dias > 0:
+        days = [end - dt.timedelta(days=i) for i in range(1, a.descobrir_dias + 1)]
+        try:
+            new_orgs = discover_orgs(api, days, orgs, a.max_paginas_descoberta)
+        except Exception as exc:  # discovery is best-effort
+            new_orgs = {}
+            errors.append(f"descoberta de órgãos: {exc}")
+            log("aviso: descoberta falhou:", exc)
+        if new_orgs:
+            orgs.update(new_orgs)
+            write_atomic(ORGAOS_FILE, json.dumps(orgs, ensure_ascii=False, indent=2) + "\n")
+            for cnpj, info in new_orgs.items():
+                log(f"novo órgão municipal: {cnpj} {info['nome']}")
+                plan[cnpj] = BACKFILL_START
+
+    fresh = {}
+    stats = {"ignorados": 0}
+    for cnpj, org_start in plan.items():
+        log(f"== {cnpj} {orgs[cnpj]['nome'] if isinstance(orgs[cnpj], dict) else orgs[cnpj]} desde {org_start}")
+        try:
+            fresh.update(collect_org(api, cnpj, org_start, end, stats))
+        except Exception as exc:
+            errors.append(f"{cnpj}: {exc}")
+            log(f"ERRO ao coletar {cnpj}: {exc}")
+    if len(errors) >= len(plan):
+        log("Todas as consultas falharam; base existente mantida sem alterações.")
+        return 1
+
+    merged = merge(base, fresh)
+    pending = sort_records([r for r in merged.values() if needs_details(r)])[: max(a.max_detalhes, 0)]
+    when = today_sp().isoformat()
+    for i, r in enumerate(pending, 1):
+        try:
+            merged[r["id"]] = fetch_details(api, r, when)
+        except Exception as exc:
+            log(f"  detalhes indisponíveis para {r['id']}: {exc}")
+        if i % 50 == 0:
+            log(f"detalhes: {i}/{len(pending)}")
+
+    previous_start = (existing.get("periodo") or {}).get("inicio") if base else None
+    period = {"inicio": min(filter(None, [previous_start, start.isoformat()])), "fim": end.isoformat()}
+    if stats["ignorados"]:
+        errors.append(f"{stats['ignorados']} registros ignorados por identificador ou órgão inesperado")
+    meta = write_outputs(a.saida, list(merged.values()), orgs, "pncp", period, site_url, errors)
+    log(f"Concluído: {meta['total']} contratos, {meta['detalhes_pendentes']} com detalhes pendentes, "
+        f"{api.requests} requisições, {len(errors)} avisos.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

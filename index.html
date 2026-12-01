@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiscaliza SP · Contratos da Prefeitura de São Paulo</title>
+<meta name="description" content="Buscador independente e apartidário dos contratos da Prefeitura de São Paulo publicados no PNCP. Pesquise por número, empresa, CNPJ, finalidade ou órgão.">
+<meta name="theme-color" content="#0f2a3a">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="Fiscaliza SP: novos contratos" href="data/novos.xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Fiscaliza SP">
+<meta property="og:title" content="Fiscaliza SP · Contratos da Prefeitura de São Paulo">
+<meta property="og:description" content="Pesquise os contratos da Prefeitura por número, empresa, finalidade ou órgão. Projeto independente, apartidário e baseado em documentos oficiais.">
+<meta property="og:url" content="https://fernandosr85.github.io/fiscaliza-sp/">
+<meta property="og:image" content="https://fernandosr85.github.io/fiscaliza-sp/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://pncp.gov.br; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#app">Pular para o conteúdo</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#7fd1c1" d="M16 3 3 9.5V12h26V9.5z"/><path fill="#fff" d="M6 14h3v10H6zm5.7 0h3v10h-3zm5.6 0h3v10h-3zM23 14h3v10h-3zM4 25.5h24V29H4z"/></svg>
+      <span><b>Fiscaliza SP</b><small>Transparência e controle social</small></span>
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#/" data-nav="busca">Buscar</a>
+      <a href="#/sobre" data-nav="sobre">Sobre</a>
+      <a href="#/dados" data-nav="dados">Dados abertos</a>
+    </nav>
+  </div>
+</header>
+<main id="app" class="wrap" tabindex="-1">
+  <div class="loading boot">Carregando contratos…</div>
+  <noscript><div class="empty boot">Ative o JavaScript para pesquisar. Os dados também estão disponíveis em <a href="data/contratos.csv">CSV</a> e <a href="data/contratos.json">JSON</a>.</div></noscript>
+</main>
+<footer>
+  <div class="wrap">
+    <p><b>Projeto independente e apartidário</b>, sem vínculo com a Prefeitura, partidos ou candidatos. Fonte: Portal Nacional de Contratações Públicas (PNCP).</p>
+    <p>Valor contratado não é valor pago. A vigência é calculada pelas datas publicadas e pode não refletir rescisões ou suspensões. Encontrou um erro? <a href="https://github.com/Fernandosr85/fiscaliza-sp/issues" rel="noopener">Abra uma correção no GitHub</a>.</p>
+    <p><a href="#/dados">Dados abertos</a> · <a href="https://github.com/Fernandosr85/fiscaliza-sp" rel="noopener">Código aberto</a> · <a href="data/novos.xml">RSS de novos contratos</a> · <a href="https://pncp.gov.br/app/contratos" rel="noopener">PNCP</a> · <a href="https://compras.prefeitura.sp.gov.br/transparencia/" rel="noopener">Portal municipal</a></p>
+  </div>
+</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>

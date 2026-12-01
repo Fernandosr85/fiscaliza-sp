@@ -1,0 +1,185 @@
+"""Unit tests for the PNCP collector. Run: python -m unittest discover -s coletor -v"""
+import datetime as dt
+import json
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import collect  # noqa: E402
+
+SAMPLE = json.loads(collect.SAMPLE_FILE.read_text(encoding="utf-8"))
+RAW = {x["numeroControlePNCP"]: x for x in SAMPLE["contratos"]}
+LIMPEZA = "49269236000117-2-000104/2025"
+CNPJ = "46395000000139"
+
+
+def raw(**changes):
+    x = json.loads(json.dumps(RAW["46395000000139-2-000007/2025"]))
+    x.update(changes)
+    return x
+
+
+class FakeApi:
+    """Answers by URL prefix; records every call."""
+
+    def __init__(self, routes):
+        self.routes = routes
+        self.calls = []
+        self.requests = 0
+
+    def get(self, url, params=None):
+        self.calls.append((url, dict(params or {})))
+        self.requests += 1
+        for prefix, handler in self.routes:
+            if url.startswith(prefix):
+                return handler(url, params or {})
+        return None
+
+
+class NormalizeTests(unittest.TestCase):
+    def test_real_sample_records(self):
+        records = {r["id"]: r for r in collect.build_from_sample(SAMPLE)}
+        self.assertEqual(len(records), 4)
+        r = records[LIMPEZA]
+        self.assertEqual(r["numero"], "00038")
+        self.assertEqual(r["cnpj"], "57543001000108")
+        self.assertEqual(r["valor_global"], 334062000.0)
+        self.assertEqual(r["inicio"], "2026-06-01")
+        self.assertEqual(r["url"], "https://pncp.gov.br/app/contratos/49269236000117/2025/104")
+        self.assertEqual(r["compra_url"], "https://pncp.gov.br/app/editais/49269236000117/2023/1004")
+        self.assertEqual(r["modalidade"], "Pregão - Eletrônico")
+        self.assertEqual(len(r["termos"]), 2)
+        self.assertEqual(r["termos"][0]["numero"], "00000/2025")
+        self.assertEqual(r["arquivos"][0]["tipo"], "Contrato")
+        self.assertFalse(collect.needs_details(r))
+        self.assertTrue(collect.needs_details(records["46395000000139-2-000007/2025"]))
+
+    def test_missing_values_are_not_zero(self):
+        r = collect.normalize_contract(raw(valorGlobal=None, valorInicial=None))
+        self.assertNotIn("valor_global", r)
+        self.assertNotIn("valor_inicial", r)
+
+    def test_individual_supplier_is_never_published(self):
+        r = collect.normalize_contract(raw(tipoPessoa="PF", niFornecedor="12345678901",
+                                           nomeRazaoSocialFornecedor="Fulano de Tal"))
+        self.assertNotIn("cnpj", r)
+        self.assertNotIn("Fulano", json.dumps(r, ensure_ascii=False))
+        self.assertNotIn("12345678901", json.dumps(r))
+
+    def test_foreign_supplier_keeps_name_only(self):
+        r = collect.normalize_contract(raw(tipoPessoa="PE", niFornecedor="X99", nomeRazaoSocialFornecedor="ACME Inc"))
+        self.assertEqual(r["fornecedor"], "ACME Inc")
+        self.assertNotIn("cnpj", r)
+
+    def test_amendment_individual_hidden(self):
+        t = collect.normalize_amendment({"numeroTermoContrato": "1", "tipoPessoa": "PF",
+                                         "niFornecedor": "12345678901", "nomeRazaoSocialFornecedor": "Fulano",
+                                         "qualificacaoVigencia": True, "prazoAditadoDias": 90})
+        self.assertNotIn("Fulano", json.dumps(t, ensure_ascii=False))
+        self.assertEqual(t["altera"], ["prazo"])
+        self.assertEqual(t["prazo_dias"], 90)
+
+    def test_only_official_file_urls(self):
+        self.assertIsNone(collect.normalize_file({"url": "https://evil.example/x"}))
+        self.assertIsNone(collect.normalize_file({"url": "javascript:alert(1)"}))
+        self.assertIsNotNone(collect.normalize_file({"url": "https://pncp.gov.br/pncp-api/v1/x"}))
+
+    def test_bad_identifier_rejected(self):
+        with self.assertRaises(ValueError):
+            collect.normalize_contract(raw(numeroControlePNCP="abc"))
+
+
+class CollectionTests(unittest.TestCase):
+    def test_windows_are_contiguous_and_bounded(self):
+        start, end = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
+        w = list(collect.windows(start, end))
+        self.assertEqual(w[0][0], start)
+        self.assertEqual(w[-1][1], end)
+        self.assertTrue(all(b + dt.timedelta(days=1) == c for (_, b), (c, _) in zip(w, w[1:])))
+        self.assertTrue(all((b - a).days < collect.WINDOW_DAYS for a, b in w))
+
+    def test_pagination_dedup_and_wrong_org(self):
+        a = raw(dataAtualizacao="2026-01-01T00:00:00")
+        b = raw(dataAtualizacao="2026-01-02T00:00:00", valorGlobal=2000)
+        other = raw(numeroControlePNCP="11111111111111-2-000001/2026")
+        pages = {1: {"data": [a, other], "totalPaginas": 2}, 2: {"data": [b], "totalPaginas": 2}}
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", lambda u, p: pages[p["pagina"]])])
+        stats = {"ignorados": 0}
+        rows = collect.collect_org(api, CNPJ, dt.date(2026, 1, 1), dt.date(2026, 1, 2), stats)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(next(iter(rows.values()))["valor_global"], 2000)
+        self.assertEqual(stats["ignorados"], 1)
+
+    def test_no_content_ends_pagination(self):
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", lambda u, p: None)])
+        rows = collect.collect_org(api, CNPJ, dt.date(2026, 1, 1), dt.date(2026, 1, 2), {"ignorados": 0})
+        self.assertEqual(rows, {})
+
+    def test_merge_keeps_details_and_newer_version(self):
+        detailed = collect.build_from_sample(SAMPLE)[0]
+        self.assertEqual(detailed["id"], LIMPEZA)
+        fresh = collect.normalize_contract(RAW[LIMPEZA])
+        merged = collect.merge({LIMPEZA: detailed}, {LIMPEZA: fresh})
+        self.assertEqual(len(merged[LIMPEZA]["termos"]), 2)
+        self.assertFalse(collect.needs_details(merged[LIMPEZA]))
+        changed = dict(fresh, atualizacao_global="2027-01-01T00:00:00")
+        self.assertTrue(collect.needs_details(collect.merge({LIMPEZA: detailed}, {LIMPEZA: changed})[LIMPEZA]))
+        older = dict(fresh, atualizacao="2000-01-01", valor_global=1.0)
+        self.assertEqual(collect.merge({LIMPEZA: detailed}, {LIMPEZA: older})[LIMPEZA]["valor_global"], 334062000.0)
+
+    def test_discovery_filters_sao_paulo_municipal_executive(self):
+        def org(cnpj, esfera="M", poder="E", ibge="3550308"):
+            return {"orgaoEntidade": {"cnpj": cnpj, "razaoSocial": "ORG " + cnpj, "esferaId": esfera, "poderId": poder},
+                    "unidadeOrgao": {"codigoIbge": ibge}}
+        data = [org("22222222000122"), org("33333333000133", ibge="4202008"),
+                org("44444444000144", esfera="F"), org("55555555000155", poder="L"), org(CNPJ)]
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", lambda u, p: {"data": data, "totalPaginas": 1})])
+        found = collect.discover_orgs(api, [dt.date(2026, 11, 29)], {CNPJ: {}}, max_pages=5)
+        self.assertEqual(list(found), ["22222222000122"])
+
+    def test_fetch_details_calls_official_endpoints(self):
+        r = collect.normalize_contract(RAW[LIMPEZA])
+        api = FakeApi([
+            (collect.API_PNCP + "/orgaos/49269236000117/contratos/2025/104/termos",
+             lambda u, p: SAMPLE["detalhes"][LIMPEZA]["termos"]),
+            (collect.API_PNCP + "/orgaos/49269236000117/contratos/2025/104/arquivos",
+             lambda u, p: SAMPLE["detalhes"][LIMPEZA]["arquivos"]),
+            (collect.API_CONSULTA + "/orgaos/49269236000117/compras/2023/1004",
+             lambda u, p: SAMPLE["detalhes"][LIMPEZA]["compra"]),
+        ])
+        d = collect.fetch_details(api, r, "2026-11-30")
+        self.assertEqual(len(api.calls), 3)
+        self.assertEqual(d["amparo"], "Lei 14.133/2021, Art. 28, I")
+        self.assertEqual(d["detalhes_em"], "2026-11-30")
+
+
+class OutputTests(unittest.TestCase):
+    def test_outputs_are_safe_and_valid(self):
+        evil = dict(collect.build_from_sample(SAMPLE)[1], objeto="</script><script>alert(1)</script> & <b>",
+                    fornecedor="=HYPERLINK(\"http://x\")")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            meta = collect.write_outputs(out, [evil], {CNPJ: {"nome": "Município"}}, "pncp",
+                                         {"inicio": "2026-01-01", "fim": "2026-11-30"},
+                                         collect.DEFAULT_SITE_URL, [])
+            self.assertEqual(meta["total"], 1)
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["registros"][0]["objeto"], evil["objeto"])
+            csv_text = (out / "contratos.csv").read_text(encoding="utf-8")
+            self.assertIn("\"'=HYPERLINK", csv_text)
+            ET.fromstring((out / "novos.xml").read_text(encoding="utf-8").split("\n", 1)[1])
+
+    def test_sample_mode_end_to_end(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(collect.main(["--amostra", "--saida", d]), 0)
+            data = json.loads((Path(d) / "contratos.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["modo"], "amostra")
+            self.assertEqual(data["total"], 4)
+            self.assertEqual(data["registros"][0]["publicacao"], "2026-10-01")
+
+
+if __name__ == "__main__":
+    unittest.main()

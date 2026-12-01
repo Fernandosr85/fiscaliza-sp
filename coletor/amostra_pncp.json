@@ -1,0 +1,82 @@
+{
+  "_comentario": "Respostas reais da API do PNCP, consultadas em 30/11/2026 (campos relevantes). Usadas para gerar a base inicial do site e para testar a normalização com dados reais. Substituídas pela coleta automática na primeira execução do workflow.",
+  "consultado_em": "2026-11-30",
+  "contratos": [
+    {
+      "orgaoEntidade": {"cnpj": "49269236000117", "razaoSocial": "SECRETARIA MUNICIPAL DAS SUBPREFEITURAS", "esferaId": "M", "poderId": "E"},
+      "unidadeOrgao": {"codigoUnidade": "925004", "nomeUnidade": "PMSP - SECRETARIA DAS PREFEITURAS REGIONAIS", "municipioNome": "São Paulo", "codigoIbge": "3550308", "ufSigla": "SP"},
+      "niFornecedor": "57543001000108", "tipoPessoa": "PJ",
+      "categoriaProcesso": {"id": 8, "nome": "Serviços"},
+      "anoContrato": 2025, "sequencialContrato": 104,
+      "dataPublicacaoPncp": "2026-06-03T12:45:29", "dataAtualizacao": "2026-06-03T12:45:29", "dataAtualizacaoGlobal": "2026-08-21T17:30:18",
+      "processo": "6012.2025/0012399-4", "dataAssinatura": "2025-07-10", "dataVigenciaInicio": "2026-06-01", "dataVigenciaFim": "2029-06-01",
+      "informacaoComplementar": "", "nomeRazaoSocialFornecedor": "LARA CENTRAL DE TRATAMENTO DE RESIDUOS LTDA",
+      "tipoContrato": {"id": 1, "nome": "Contrato (termo inicial)"},
+      "numeroContratoEmpenho": "00038", "numeroControlePNCP": "49269236000117-2-000104/2025",
+      "numeroParcelas": 36,
+      "objetoContrato": "CONTRATAÇÃO DE EMPRESA PARA PRESTAÇÃO DE SERVIÇOS INDIVISÍVEIS DE LIMPEZA PÚBLICA DO MUNICÍPIO DE SÃO PAULO, QUE SÃO COMPOSTOS POR SERVIÇOS REGULARES, NÃO REGULARES E OUTROS SERVIÇOS.",
+      "valorInicial": 334062000.0, "valorParcela": 9279500.0, "valorGlobal": 334062000.0, "valorAcumulado": null,
+      "numeroControlePncpCompra": "49269236000117-1-001004/2023"
+    },
+    {
+      "orgaoEntidade": {"cnpj": "46395000000139", "razaoSocial": "MUNICIPIO DE SAO PAULO", "esferaId": "M", "poderId": "E"},
+      "unidadeOrgao": {"codigoUnidade": "925056", "nomeUnidade": "PMSP - SECRETARIA DO GOVERNO MUNICIPAL", "municipioNome": "São Paulo", "codigoIbge": "3550308", "ufSigla": "SP"},
+      "niFornecedor": "31206387000160", "tipoPessoa": "PJ",
+      "categoriaProcesso": {"id": 8, "nome": "Serviços"},
+      "anoContrato": 2025, "sequencialContrato": 7,
+      "dataPublicacaoPncp": "2025-06-13T13:20:19", "dataAtualizacao": "2025-06-13T13:20:19", "dataAtualizacaoGlobal": "2025-06-13T13:20:19",
+      "processo": "6011.205/0000345-4", "dataAssinatura": "2025-03-10", "dataVigenciaInicio": "2025-03-13", "dataVigenciaFim": "2025-08-13",
+      "informacaoComplementar": "", "nomeRazaoSocialFornecedor": "FERRAZ AMEMIYA ENGENHARIA E CONSTRUÇÃO LTDA",
+      "tipoContrato": {"id": 1, "nome": "Contrato (termo inicial)"},
+      "numeroContratoEmpenho": "00013", "numeroControlePNCP": "46395000000139-2-000007/2025",
+      "numeroParcelas": 1,
+      "objetoContrato": "CONTRATAÇÃO PARA EXECUÇÃO DE OBRAS CIVIS DE REFORMA E ADEQUAÇÃO DE AMBIENTES POR EMPRESA ESPECIALIZADA E QUALIFICADA, NO EDIFÍCIO MATARAZZO 1° E 2°  PAVIMENTO, LOCALIZADOS NO MUNICÍPIO DE SÃO PAULO SP, INCLUINDO O FORNECIMENTO DE MÃO DE OBRA E MATERIAIS, DE ACORDO COM O PROJETO TÉCNICO, CONFORME CONDIÇÕES E EXIGÊNCIAS ESTABELECIDAS NO TERMO DE REFERÊNCIA DO EDITAL.",
+      "valorInicial": 2561073.33, "valorParcela": 2561073.33, "valorGlobal": 2561073.33, "valorAcumulado": null,
+      "numeroControlePncpCompra": "46395000000139-1-000009/2025"
+    },
+    {
+      "orgaoEntidade": {"cnpj": "13864377000130", "razaoSocial": "FUNDO MUNICIPAL DE SAUDE - FMS", "esferaId": "M", "poderId": "E"},
+      "unidadeOrgao": {"codigoUnidade": "925003", "nomeUnidade": "PMSP - SECRETARIA MUNICIPAL DE SAÚDE", "municipioNome": "São Paulo", "codigoIbge": "3550308", "ufSigla": "SP"},
+      "niFornecedor": "64094537000140", "tipoPessoa": "PJ",
+      "categoriaProcesso": {"id": 8, "nome": "Serviços"},
+      "anoContrato": 2026, "sequencialContrato": 1040,
+      "dataPublicacaoPncp": "2026-10-01T12:29:31", "dataAtualizacao": "2026-10-01T12:29:33", "dataAtualizacaoGlobal": "2026-10-01T14:16:33",
+      "processo": "6018.2025/0031015-0", "dataAssinatura": "2026-01-13", "dataVigenciaInicio": "2026-01-13", "dataVigenciaFim": "2027-01-13",
+      "informacaoComplementar": "", "nomeRazaoSocialFornecedor": "CONSÓRCIO HEALT MAX",
+      "tipoContrato": {"id": 1, "nome": "Contrato (termo inicial)"},
+      "numeroContratoEmpenho": "00009", "numeroControlePNCP": "13864377000130-2-001040/2026",
+      "numeroParcelas": 12,
+      "objetoContrato": "CONTRATAÇÃO DE EMPRESA ESPECIALIZADA PARA O FORNECIMENTO DE SERVIÇOS DE PLATAFORMA DIGITAL DE APOIO AO ATENDIMENTO MÉDICO ASSISTENCIAL JUNTO AO SISTEMA DE ATENÇÃO ESPECIALIZADA DO MUNICÍPIO DE SÃO PAULO, ATUANDO NA CONFIRMAÇÃO DIAGNÓSTICA, NO TRATAMENTO E ACOMPANHAMENTO DE DIVERSAS DOENÇAS E APROXIMAÇÃO COM O PACIENTE, ALÉM DE ATUAR NA PREVENÇÃO DE COMPLICAÇÕES, AGUDIZAÇÕES OU DESENVOLVIMENTOS DE NOVOS AGRAVOS E DOENÇAS, ENCAMINHANDO PARA A ATENÇÃO PRIMÁRIA",
+      "valorInicial": 286875000.0, "valorParcela": 23906250.0, "valorGlobal": 286875000.0, "valorAcumulado": null,
+      "numeroControlePncpCompra": "13864377000130-1-001860/2025"
+    },
+    {
+      "orgaoEntidade": {"cnpj": "08082743000160", "razaoSocial": "SECRETARIA MUNICIPAL DA PESSOA COM DEFICIENCIA", "esferaId": "M", "poderId": "E"},
+      "unidadeOrgao": {"codigoUnidade": "925127", "nomeUnidade": "PMSP - SECRETARIA DA PESS COM DEF.E MOB. RED.", "municipioNome": "São Paulo", "codigoIbge": "3550308", "ufSigla": "SP"},
+      "niFornecedor": "10764533000101", "tipoPessoa": "PJ",
+      "categoriaProcesso": {"id": 8, "nome": "Serviços"},
+      "anoContrato": 2026, "sequencialContrato": 15,
+      "dataPublicacaoPncp": "2026-04-08T08:20:09", "dataAtualizacao": "2026-04-08T08:20:09", "dataAtualizacaoGlobal": "2026-04-08T08:20:09",
+      "processo": "6065202600001342", "dataAssinatura": "2026-04-07", "dataVigenciaInicio": "2026-04-07", "dataVigenciaFim": "2027-04-07",
+      "informacaoComplementar": null, "nomeRazaoSocialFornecedor": "AZUL TRANSPORTES E TURISMO LTDA",
+      "tipoContrato": {"id": 1, "nome": "Contrato (termo inicial)"},
+      "numeroContratoEmpenho": "08/SMPED", "numeroControlePNCP": "08082743000160-2-000015/2026",
+      "numeroParcelas": 1,
+      "objetoContrato": "Acionamento da Ata de Registro de Preços - ARP nº 01/SMPED/2025, para prestação de serviços de 137 (trinta e sete) diárias do item 01 - MINIVAN ACESSÍVEL; 163 (cento e sessenta e três) diárias do item 02 - VAN ACESSÍVEL; 76 (setenta e seis) diárias do item 03 – MICRO-ÔNIBUS ADAPTADO e 100 (cem) diárias do item 04 – ÔNIBUS ACESSÍVEL, para atender a diferentes eventos e ações promovidos pela Secretaria Municipal da Pessoa com Deficiência (SMPED) da Prefeitura do Município de São Paulo.",
+      "valorInicial": 924600.0, "valorParcela": 924600.0, "valorGlobal": 924600.0, "valorAcumulado": null,
+      "numeroControlePncpCompra": "08082743000160-1-000043/2025"
+    }
+  ],
+  "detalhes": {
+    "49269236000117-2-000104/2025": {
+      "termos": [
+        {"numeroTermoContrato": "00000/2025", "tipoTermoContratoNome": "Termo Aditivo", "objetoTermoContrato": "ALTERAÇÃO PARA CNPJ DO CONSORCIO", "dataAssinatura": "2026-06-02", "dataPublicacaoPncp": "2026-06-03", "dataVigenciaFim": "2029-06-01", "valorGlobal": 334062000.0, "valorAcrescido": null, "niFornecedor": "61583729000122", "tipoPessoa": "PJ", "nomeRazaoSocialFornecedor": "CONSÓRCIO LVP AMBIENTAL"},
+        {"numeroTermoContrato": "00001/2026", "tipoTermoContratoNome": "Termo Aditivo", "objetoTermoContrato": "SUBSTITUIÇÃO DO CONSÓRCIO POR SOCIEDADE DE PROPÓSITO ESPECÍFICO - SPE", "dataAssinatura": "2026-08-20", "dataPublicacaoPncp": "2026-08-21", "dataVigenciaFim": "2029-06-01", "valorGlobal": 334062000.0, "valorAcrescido": null, "niFornecedor": "61583729000122", "tipoPessoa": "PJ", "nomeRazaoSocialFornecedor": "CONSÓRCIO LVP AMBIENTAL"}
+      ],
+      "arquivos": [
+        {"url": "https://pncp.gov.br/pncp-api/v1/orgaos/49269236000117/contratos/2025/104/arquivos/1", "titulo": "Contrato 00038/2025", "tipoDocumentoNome": "Contrato", "dataPublicacaoPncp": "2026-06-03T12:45:29"}
+      ],
+      "compra": {"modalidadeNome": "Pregão - Eletrônico", "amparoLegal": {"nome": "Lei 14.133/2021, Art. 28, I"}, "valorTotalHomologado": 5232571454.52}
+    }
+  }
+}

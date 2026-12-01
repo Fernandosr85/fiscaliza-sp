@@ -1,0 +1,656 @@
+/* Fiscaliza SP: static client. Reads data/contratos.json (built by coletor/collect.py).
+   Everything is rendered with textContent; links are restricted to an allowlist. */
+'use strict';
+(() => {
+  const REPO = 'https://github.com/Fernandosr85/fiscaliza-sp';
+  const PAGE = 20;
+  const app = document.getElementById('app');
+
+  // ------------------------------------------------------------------ helpers
+  const DIAC = /[̀-ͯ]/g;
+  const fold = s => String(s ?? '').normalize('NFD').replace(DIAC, '').toLowerCase();
+  const norm = s => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const pad = s => ' ' + s + ' ';
+  const digits = s => String(s ?? '').replace(/\D/g, '');
+  const brl = v => typeof v === 'number' ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Não informado';
+  const brlShort = v => {
+    if (typeof v !== 'number') return '—';
+    const a = Math.abs(v), f = (x, d) => x.toLocaleString('pt-BR', { maximumFractionDigits: d });
+    if (a >= 1e9) return 'R$ ' + f(v / 1e9, 2) + ' bi';
+    if (a >= 1e6) return 'R$ ' + f(v / 1e6, 1) + ' mi';
+    if (a >= 1e4) return 'R$ ' + f(v / 1e3, 0) + ' mil';
+    return brl(v);
+  };
+  const dateBR = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(0, 10).split('-').reverse().join('/') : 'Não informado';
+  const fmtCNPJ = c => { c = digits(c); return c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : c; };
+  const todaySP = (() => {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).reduce((a, b) => (a[b.type] = b.value, a), {});
+    return `${p.year}-${p.month}-${p.day}`;
+  })();
+  const siteBase = () => location.href.split('#')[0];
+  const contractHash = id => '#/contrato/' + encodeURIComponent(id);
+
+  const ALLOWED = /^(https:\/\/(pncp\.gov\.br|wa\.me|github\.com|compras\.prefeitura\.sp\.gov\.br|fernandosr85\.github\.io)\/|#\/|data\/)/;
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'href') { if (ALLOWED.test(v)) el.href = v; }
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
+    return el;
+  }
+  const ext = (href, text, cls) => h('a', { href, target: '_blank', rel: 'noopener', class: cls }, text);
+  function toast(msg) {
+    const t = h('div', { class: 'toast', role: 'status', text: msg });
+    document.body.append(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast('Copiado'); }
+    catch { window.prompt('Copie:', text); }
+  }
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+  };
+
+  // Readable text for ALL-CAPS official descriptions (the official text is always shown on the contract page).
+  const KEEP = new Set(['SP', 'SPE', 'UBS', 'SMS', 'SMSUB', 'SMPED', 'ARP', 'PMSP', 'CEI', 'EMEI', 'EMEF', 'CNPJ', 'LED', 'SUS',
+    'AMA', 'CAPS', 'UPA', 'TI', 'LTDA', 'EPP', 'CEU', 'PNCP', 'SVMA', 'SPTRANS', 'COHAB', 'PRODAM', 'HSPM', 'CET', 'GCM', 'SAMU', 'II', 'III', 'IV']);
+  function readable(s) {
+    s = String(s || '');
+    const letters = s.replace(/[^A-Za-zÀ-ÿ]/g, '');
+    if (!letters || letters.replace(/[^A-ZÀ-Þ]/g, '').length / letters.length < 0.7) return s;
+    let out = s.toLowerCase().replace(/[a-zà-ÿ]+/g, w => KEEP.has(w.toUpperCase()) ? w.toUpperCase() : w);
+    out = out.replace(/\bsão paulo\b/g, 'São Paulo').replace(/\bmunicípio\b/g, 'Município');
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  const shorten = (s, n) => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1) > n * 0.6 ? s.lastIndexOf(' ', n - 1) : n - 1) + '…';
+
+  function highlight(str, terms) {
+    const frag = document.createDocumentFragment();
+    terms = [...new Set(terms.filter(t => t && t.length >= 3))];
+    if (!terms.length) { frag.append(str); return frag; }
+    let f = ''; const map = [];
+    for (let i = 0; i < str.length; i++) for (const ch of fold(str[i])) { f += ch; map.push(i); }
+    const ranges = [];
+    for (const t of terms) {
+      let from = 0, k;
+      while ((k = f.indexOf(t, from)) >= 0) {
+        const before = f[k - 1];
+        if (!before || !/[a-z0-9]/.test(before)) ranges.push([map[k], map[k + t.length - 1] + 1]);
+        from = k + t.length;
+      }
+    }
+    ranges.sort((a, b) => a[0] - b[0]);
+    let pos = 0;
+    for (const [a, b] of ranges) {
+      if (a < pos) continue;
+      frag.append(str.slice(pos, a), h('mark', { text: str.slice(a, b) }));
+      pos = b;
+    }
+    frag.append(str.slice(pos));
+    return frag;
+  }
+
+  // ------------------------------------------------------------------ vocabulary (search by purpose)
+  // [what citizens type, what contracts usually say]
+  const GROUPS = [
+    [['asfalto', 'asfaltico', 'asfaltica', 'recapeamento', 'recape', 'pavimentacao', 'pavimento', 'fresagem'],
+      ['asfalto', 'asfaltico', 'asfaltica', 'recapeamento', 'pavimentacao', 'pavimento', 'fresagem', 'tapa buraco', 'tapa buracos', 'malha viaria', 'conservacao viaria', 'manutencao viaria', 'cbuq']],
+    [['buraco', 'buracos', 'tapa buraco', 'tapa buracos', 'buracos nas ruas'],
+      ['tapa buraco', 'tapa buracos', 'conservacao viaria', 'manutencao viaria', 'pavimentacao', 'recapeamento', 'malha viaria']],
+    [['enchente', 'enchentes', 'alagamento', 'alagamentos', 'inundacao', 'inundacoes', 'drenagem', 'chuva', 'chuvas'],
+      ['drenagem', 'microdrenagem', 'macrodrenagem', 'galeria pluvial', 'galerias pluviais', 'aguas pluviais', 'desassoreamento', 'piscinao', 'reservatorio de retencao', 'corrego', 'corregos', 'canalizacao', 'boca de lobo', 'bocas de lobo', 'bueiro', 'bueiros', 'alagamento', 'alagamentos', 'enchente', 'enchentes']],
+    [['limpeza urbana', 'limpeza publica', 'lixo', 'varricao', 'coleta de lixo'],
+      ['limpeza urbana', 'limpeza publica', 'varricao', 'coleta de lixo', 'coleta de residuos', 'residuos solidos', 'residuos', 'lixo', 'aterro']],
+    [['merenda', 'merenda escolar', 'alimentacao escolar'],
+      ['merenda', 'alimentacao escolar', 'generos alimenticios', 'refeicoes', 'refeicao']],
+    [['saude', 'hospital', 'ubs', 'posto de saude', 'remedio', 'remedios', 'medicamento', 'medicamentos'],
+      ['saude', 'hospital', 'hospitalar', 'ubs', 'medicamento', 'medicamentos', 'assistencia medica', 'ambulatorial', 'unidade basica']],
+    [['iluminacao', 'iluminacao publica', 'luz', 'poste', 'postes', 'lampada', 'lampadas'],
+      ['iluminacao', 'iluminacao publica', 'luminaria', 'luminarias', 'led', 'ilume', 'poste', 'postes']],
+    [['emergencia', 'emergencial', 'emergenciais', 'contratos emergenciais', 'sem licitacao', 'compra sem licitacao', 'dispensa', 'inexigibilidade'],
+      ['emergencial', 'emergencia', 'dispensa', 'inexigibilidade', 'inexigivel']],
+    [['consultoria', 'consultorias', 'assessoria'], ['consultoria', 'assessoria', 'consultor']],
+    [['aluguel', 'locacao', 'locacao de imoveis', 'imovel', 'imoveis'],
+      ['locacao de imovel', 'locacao de imoveis', 'aluguel', 'imovel', 'imoveis']],
+    [['propaganda', 'publicidade', 'gastos com propaganda', 'comunicacao'],
+      ['publicidade', 'propaganda', 'comunicacao institucional', 'campanha publicitaria', 'midia', 'agencia de publicidade']],
+    [['escola', 'escolas', 'educacao', 'creche', 'creches'],
+      ['escola', 'escolas', 'educacao', 'ensino', 'creche', 'creches', 'cei', 'emei', 'emef', 'unidade educacional']],
+    [['transporte', 'onibus', 'van', 'vans', 'veiculo', 'veiculos', 'frota'],
+      ['transporte', 'onibus', 'van', 'vans', 'veiculo', 'veiculos', 'frota', 'micro onibus']],
+    [['obra', 'obras', 'reforma', 'reformas', 'construcao'], ['obra', 'obras', 'reforma', 'construcao', 'engenharia', 'edificacao']],
+    [['seguranca', 'vigilancia', 'camera', 'cameras'], ['vigilancia', 'seguranca patrimonial', 'monitoramento', 'videomonitoramento', 'cameras']],
+    [['praca', 'pracas', 'parque', 'parques', 'arvore', 'arvores', 'poda', 'area verde'],
+      ['praca', 'pracas', 'parque', 'parques', 'poda', 'arvore', 'arvores', 'manejo arboreo', 'area verde', 'paisagismo', 'jardinagem', 'zeladoria']],
+  ];
+  const SUGGESTIONS = [
+    ['Recapeamento asfáltico', 'asfalto'], ['Drenagem e enchentes', 'enchentes'], ['Merenda escolar', 'merenda escolar'],
+    ['Limpeza urbana', 'limpeza urbana'], ['Iluminação pública', 'iluminação pública'], ['Contratos emergenciais', 'emergencial'],
+    ['Consultorias', 'consultoria'], ['Locação de imóveis', 'locação de imóveis'], ['Publicidade', 'publicidade'], ['Saúde', 'saúde'],
+  ];
+  const MODES = [['all', 'Tudo'], ['numero', 'Número do contrato'], ['fornecedor', 'CNPJ ou empresa'],
+    ['objeto', 'Objeto, motivo ou finalidade'], ['local', 'Órgão, subprefeitura ou local']];
+  const PLACEHOLDER = {
+    all: 'Ex.: recapeamento, 00038/2025, nome da empresa ou CNPJ', numero: 'Ex.: 00038/2025 ou número do processo',
+    fornecedor: 'Ex.: 57.543.001/0001-08 ou nome da empresa', objeto: 'Ex.: enchentes, merenda escolar, asfalto',
+    local: 'Ex.: Subprefeitura da Sé, Saúde, Pinheiros',
+  };
+  const FIELDS = { all: ['num', 'sup', 'obj', 'plc'], numero: ['num'], fornecedor: ['sup'], objeto: ['obj'], local: ['plc', 'obj'] };
+
+  // ------------------------------------------------------------------ data
+  let DB = null;
+  const orgName = r => (DB.orgaos && DB.orgaos[r.orgao_cnpj]) || r.orgao || r.orgao_cnpj;
+  function endOf(r) { let e = r.fim || ''; for (const t of r.termos || []) if (t.fim && t.fim > e) e = t.fim; return e; }
+  function state(r) {
+    const e = endOf(r);
+    if (!r.inicio || !e) return 'unknown';
+    if (todaySP < r.inicio) return 'future';
+    if (todaySP > e) return 'ended';
+    return 'active';
+  }
+  const STATE = {
+    active: ['Vigente', 'Dentro do prazo publicado (não confirma rescisões ou suspensões)'],
+    ended: ['Prazo encerrado', 'Data final publicada já passou'],
+    future: ['A iniciar', 'Início de vigência no futuro'],
+    unknown: ['Datas incompletas', 'O registro não informa início e fim da vigência'],
+  };
+  function currentValue(r) {
+    let v = r.valor_global;
+    for (const t of r.termos || []) if (typeof t.valor_global === 'number') v = t.valor_global;
+    return v;
+  }
+  function prepare(data) {
+    for (const r of data.registros) {
+      const termos = r.termos || [];
+      r._i = {
+        num: pad(norm([r.numero, r.id, r.processo, digits(r.processo), r.compra].join(' '))),
+        sup: pad(norm([r.fornecedor, ...termos.map(t => t.fornecedor)].join(' '))),
+        cnpj: r.cnpj || '',
+        cnpjs: [r.cnpj, ...termos.map(t => t.cnpj)].filter(Boolean),
+        obj: pad(norm([r.objeto, r.info, r.categoria, r.modalidade, r.amparo, ...termos.map(t => t.objeto)].join(' '))),
+        plc: pad(norm([r.orgao, data.orgaos?.[r.orgao_cnpj], r.unidade, r.municipio].join(' '))),
+      };
+      r._v = currentValue(r);
+      r._s = state(r);
+    }
+    return data;
+  }
+
+  // ------------------------------------------------------------------ search
+  function parseQuery(raw) {
+    const q = norm(raw);
+    const tokens = q ? q.split(' ').filter(t => t.length > 1 || /\d/.test(t)) : [];
+    const groups = GROUPS.filter(([trig]) => trig.some(t => pad(q).includes(pad(t)))).map(([, terms]) => terms);
+    return { raw, q, qd: digits(raw), tokens, groups, expanded: [...new Set(groups.flat())] };
+  }
+  function score(r, P, mode) {
+    const I = r._i;
+    let s = 0, why = null;
+    if (P.qd.length >= 8 && (mode === 'all' || mode === 'fornecedor')) {
+      if (I.cnpjs.includes(P.qd)) s = 100;
+      else if (P.qd.length < 14 && I.cnpjs.some(c => c.startsWith(P.qd))) s = 50;
+    }
+    if (P.qd.length === 14 && (mode === 'all' || mode === 'local') && r.orgao_cnpj === P.qd) s = Math.max(s, 60);
+    if ((mode === 'all' || mode === 'numero') && P.q && I.num.includes(pad(P.q))) s = Math.max(s, 90);
+    const hay = FIELDS[mode].map(k => I[k]).join(' ');
+    if (P.q && hay.includes(pad(P.q))) s = Math.max(s, 40 + (I.obj.includes(pad(P.q)) ? 5 : 0));
+    if (P.tokens.length && P.tokens.every(t => hay.includes(pad(t)) || (t.length >= 4 && hay.includes(' ' + t)))) s = Math.max(s, 20 + P.tokens.length);
+    if (P.groups.length && (mode === 'all' || mode === 'objeto' || mode === 'local')) {
+      const hits = P.expanded.filter(t => I.obj.includes(pad(t)));
+      if (hits.length) { if (!s) why = hits; s = Math.max(s, 8 + Math.min(hits.length, 6)); }
+    }
+    return [s, why];
+  }
+  function runSearch(p) {
+    const P = parseQuery(p.q || '');
+    const mode = FIELDS[p.m] ? p.m : 'all';
+    let out = [];
+    for (const r of DB.registros) {
+      if (p.o && r.orgao_cnpj !== p.o) continue;
+      if (p.v && r._s !== p.v) continue;
+      if (p.a && (r.publicacao || '').slice(0, 4) !== p.a) continue;
+      if (!P.q && !P.qd) { out.push({ r, s: 1 }); continue; }
+      const [s, why] = score(r, P, mode);
+      if (s) out.push({ r, s, why });
+    }
+    const byDate = (a, b) => (b.r.publicacao || '').localeCompare(a.r.publicacao || '');
+    const sorters = {
+      rel: (a, b) => b.s - a.s || byDate(a, b),
+      rec: byDate,
+      maior: (a, b) => (b.r._v ?? -1) - (a.r._v ?? -1),
+      menor: (a, b) => (a.r._v ?? Infinity) - (b.r._v ?? Infinity),
+      fim: (a, b) => (endOf(a.r) || '9999').localeCompare(endOf(b.r) || '9999'),
+    };
+    out.sort(sorters[p.s] || sorters.rel);
+    return { P, items: out };
+  }
+
+  // ------------------------------------------------------------------ views
+  function badge(r) {
+    const [label, title] = STATE[r._s];
+    return h('span', { class: 'badge st-' + r._s, title, text: label });
+  }
+  function resultCard(item, P) {
+    const r = item.r;
+    const terms = [P.q, ...P.tokens, ...(item.why || []), ...(P.groups.length ? P.expanded : [])];
+    const title = readable(r.objeto || 'Objeto não informado');
+    const link = h('a', { href: contractHash(r.id) }, highlight(title, terms));
+    const addVal = typeof r.valor_inicial === 'number' && typeof r._v === 'number' && r._v > r.valor_inicial * 1.005;
+    return h('article', { class: 'result' },
+      h('div', { class: 'head' },
+        h('div', null, badge(r), r.termos?.length ? h('span', { class: 'tag', text: r.termos.length + (r.termos.length > 1 ? ' termos' : ' termo') }) : null,
+          r.modalidade ? h('span', { class: 'tag', text: r.modalidade }) : null),
+        h('div', { class: 'value' }, h('strong', { text: brlShort(r._v) }),
+          h('small', { text: addVal ? 'valor atualizado' : 'valor global' }))),
+      h('h3', { class: 'clamp' }, link),
+      h('p', { class: 'meta' }, h('b', { text: r.fornecedor || 'Fornecedor não informado' }), r.cnpj ? ' · CNPJ ' + fmtCNPJ(r.cnpj) : ''),
+      h('p', { class: 'meta', text: [orgName(r), r.unidade].filter(Boolean).join(' · ') }),
+      h('p', { class: 'meta', text: `Contrato ${r.numero || '—'} · vigência ${dateBR(r.inicio)} a ${dateBR(endOf(r))} · publicado em ${dateBR(r.publicacao)}` }),
+      item.why ? h('p', { class: 'meta' }, 'Encontrado por termo relacionado: ', h('b', { text: item.why.slice(0, 4).join(', ') })) : null,
+      h('div', { class: 'row-links' }, h('a', { href: contractHash(r.id), text: 'Ver contrato completo' }), ext(r.url, 'Fonte oficial (PNCP) ↗')));
+  }
+
+  function coverageNotice() {
+    if (DB.modo === 'amostra') {
+      return h('div', { class: 'notice' }, h('b', { text: 'Base inicial de demonstração. ' }),
+        `${DB.total} contratos reais do PNCP, consultados em ${dateBR(DB.periodo?.fim)}. A coleta automática diária substitui esta amostra pela base completa dos órgãos municipais monitorados.`);
+    }
+    const when = DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+    return h('div', { class: 'notice info' },
+      `Base atualizada em ${when}: ${DB.total.toLocaleString('pt-BR')} contratos de ${Object.keys(DB.orgaos || {}).length} órgãos municipais, publicados no PNCP desde ${dateBR(DB.periodo?.inicio)}. `,
+      'Contratos que a Prefeitura não publicou no PNCP não aparecem aqui. ', h('a', { href: '#/sobre', text: 'Entenda a cobertura' }));
+  }
+
+  function readParams() {
+    const qs = location.hash.split('?')[1] || '';
+    const u = new URLSearchParams(qs);
+    return { q: u.get('q') || '', m: u.get('m') || 'all', v: u.get('v') || '', o: u.get('o') || '', a: u.get('a') || '', s: u.get('s') || '' };
+  }
+  function writeParams(p) {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(p)) if (v && !(k === 'm' && v === 'all')) u.set(k, v);
+    const s = u.toString();
+    history.replaceState(null, '', s ? '#/busca?' + s : '#/');
+  }
+
+  function searchView() {
+    const p = readParams();
+    let limit = PAGE, last = null;
+
+    const input = h('input', { type: 'search', id: 'q', name: 'q', value: p.q, autocomplete: 'off', enterkeyhint: 'search',
+      'aria-label': 'Termo de pesquisa', placeholder: PLACEHOLDER[p.m] || PLACEHOLDER.all });
+    const modes = h('fieldset', { class: 'modes' }, h('legend', { text: 'Pesquisar por' }),
+      MODES.map(([v, label]) => h('label', null,
+        h('input', { type: 'radio', name: 'm', value: v, checked: v === (FIELDS[p.m] ? p.m : 'all') }), h('span', { text: label }))));
+    const sel = (name, label, options, value) => h('label', null, label,
+      h('select', { name }, options.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === value) o.selected = true; return o; })));
+    const counts = {};
+    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    const orgOpts = [['', 'Todos os órgãos'], ...Object.keys(counts).map(c => [c, `${(DB.orgaos?.[c] || c)} (${counts[c]})`]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
+    const years = [...new Set(DB.registros.map(r => (r.publicacao || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+    const filters = h('details', { class: 'filters', open: !!(p.v || p.o || p.a || p.s) },
+      h('summary', { text: 'Filtros e ordenação' }),
+      h('div', { class: 'fgrid' },
+        sel('v', 'Vigência', [['', 'Todas'], ['active', 'Vigentes'], ['ended', 'Prazo encerrado'], ['future', 'A iniciar'], ['unknown', 'Datas incompletas']], p.v),
+        sel('o', 'Órgão', orgOpts, p.o),
+        sel('a', 'Ano de publicação', [['', 'Todos'], ...years.map(y => [y, y])], p.a),
+        sel('s', 'Ordenar', [['', 'Relevância'], ['rec', 'Mais recentes'], ['maior', 'Maior valor'], ['menor', 'Menor valor'], ['fim', 'Vencem primeiro']], p.s)));
+    const form = h('form', { class: 'search', role: 'search' }, modes,
+      h('div', { class: 'qrow' }, input, h('button', { class: 'btn primary', type: 'submit', text: 'Pesquisar contratos' })),
+      h('p', { class: 'hint', id: 'mode-hint' }), filters);
+
+    const stats = h('div', { class: 'stats', 'aria-live': 'polite' });
+    const expanded = h('p', { class: 'expanded' });
+    const list = h('div', { id: 'results' });
+    const more = h('button', { class: 'btn', id: 'more', type: 'button', text: 'Ver mais resultados', hidden: true });
+    const heading = h('h2', { text: 'Contratos' });
+    const csvBtn = h('button', { class: 'btn small', type: 'button', text: 'Baixar resultados (CSV)' });
+    const shareBtn = h('button', { class: 'btn small', type: 'button', text: 'Copiar link desta pesquisa' });
+    const watchBox = h('div');
+
+    const hero = h('section', { class: 'hero' },
+      h('h1', { text: 'Pesquise os contratos da Prefeitura de São Paulo' }),
+      h('p', { class: 'lead', text: 'Por número, empresa, CNPJ, finalidade ou órgão. Você não precisa conhecer os termos técnicos: buscamos também as palavras usadas nos contratos.' }),
+      form,
+      h('div', { class: 'suggest' }, h('h2', { text: 'Pesquisas sugeridas' }),
+        h('div', { class: 'chips' }, SUGGESTIONS.map(([label, q]) => h('button', { type: 'button', text: label, onclick: () => {
+          form.elements.m.value = 'objeto'; input.value = q; limit = PAGE; update(true);
+        } })))));
+
+    app.replaceChildren(hero, coverageNotice(), watchBox, stats,
+      h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, shareBtn, csvBtn)), expanded, list, more);
+
+    function params() {
+      const f = form.elements;
+      return { q: input.value.trim(), m: f.m.value, v: f.v.value, o: f.o.value, a: f.a.value, s: f.s.value };
+    }
+    function renderWatch() {
+      const watch = store.get('fsp.watch', []);
+      watchBox.replaceChildren();
+      if (!watch.length) return;
+      const chips = watch.map(w => {
+        const n = DB.registros.filter(r => r._i.cnpjs.includes(w.cnpj)).length;
+        const novos = Math.max(0, n - (w.visto || 0));
+        return h('button', { type: 'button', class: 'btn small', onclick: () => {
+          form.elements.m.value = 'fornecedor'; input.value = fmtCNPJ(w.cnpj); update(true);
+          w.visto = n; store.set('fsp.watch', watch); renderWatch();
+        } }, `${shorten(w.nome || fmtCNPJ(w.cnpj), 40)} · ${n}`, novos ? h('span', { class: 'badge st-future', text: `+${novos} novo${novos > 1 ? 's' : ''}` }) : null);
+      });
+      watchBox.append(h('div', { class: 'notice info' }, h('b', { text: 'Empresas que você acompanha neste navegador: ' }), h('div', { class: 'chips' }, chips)));
+    }
+    function render() {
+      const p = params();
+      const { P, items } = runSearch(p);
+      last = items;
+      input.placeholder = PLACEHOLDER[p.m] || PLACEHOLDER.all;
+      document.getElementById('mode-hint').textContent = p.m === 'local'
+        ? 'Endereços, ruas e bairros só são encontrados quando aparecem no texto do contrato. A base não tem geolocalização.'
+        : p.m === 'objeto' || p.m === 'all' ? 'A busca por finalidade inclui termos relacionados (ex.: “enchentes” também procura drenagem e galerias pluviais).' : '';
+      const active = items.filter(x => x.r._s === 'active').length;
+      const valued = items.filter(x => typeof x.r._v === 'number');
+      const total = valued.reduce((a, x) => a + x.r._v, 0);
+      stats.replaceChildren(
+        h('div', { class: 'stat' }, h('small', { text: 'Contratos encontrados' }), h('strong', { text: items.length.toLocaleString('pt-BR') })),
+        h('div', { class: 'stat' }, h('small', { text: 'Vigentes pelo prazo publicado' }), h('strong', { text: active.toLocaleString('pt-BR') })),
+        h('div', { class: 'stat' }, h('small', { text: 'Soma dos valores contratados' }), h('strong', { text: valued.length ? brlShort(total) : '—' }),
+          h('em', { text: `${valued.length} de ${items.length} com valor · não é valor pago` })));
+      heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
+      expanded.replaceChildren();
+      if (P.groups.length && p.m !== 'numero' && p.m !== 'fornecedor') {
+        expanded.append('Também procuramos por: ', h('b', { text: P.expanded.slice(0, 12).join(', ') }));
+      }
+      list.replaceChildren();
+      if (!items.length) {
+        list.append(h('div', { class: 'empty' }, h('p', { text: 'Nenhum contrato encontrado nesta base.' }),
+          h('p', { text: 'Isso não prova que o contrato não existe: ele pode não ter sido publicado no PNCP ou pertencer a um órgão ainda não monitorado. Tente outro modo de busca ou consulte diretamente o ' }, ext('https://pncp.gov.br/app/contratos', 'PNCP'), '.')));
+      }
+      for (const item of items.slice(0, limit)) list.append(resultCard(item, P));
+      more.hidden = limit >= items.length;
+    }
+    let timer;
+    function update(now) {
+      clearTimeout(timer);
+      const go = () => { limit = PAGE; writeParams(params()); render(); };
+      if (now) go(); else timer = setTimeout(go, 200);
+    }
+    form.addEventListener('submit', e => { e.preventDefault(); update(true); input.blur(); list.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    input.addEventListener('input', () => update(false));
+    form.addEventListener('change', e => { if (e.target !== input) update(true); });
+    more.addEventListener('click', () => { limit += PAGE; render(); });
+    shareBtn.addEventListener('click', () => copy(location.href));
+    csvBtn.addEventListener('click', () => downloadCSV(last.map(x => x.r)));
+    renderWatch();
+    render();
+  }
+
+  function downloadCSV(records) {
+    const keys = ['id', 'numero', 'processo', 'orgao', 'unidade', 'fornecedor', 'cnpj', 'objeto', 'modalidade', 'valor_inicial', 'valor_global', 'valor_atual', 'inicio', 'fim', 'situacao', 'publicacao', 'url'];
+    const esc = v => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+    const rows = records.map(r => keys.map(k => esc(k === 'valor_atual' ? r._v : k === 'situacao' ? STATE[r._s][0] : k === 'orgao' ? orgName(r) : k === 'fim' ? endOf(r) : r[k])).join(';'));
+    const blob = new Blob(['﻿' + [keys.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fiscaliza-sp-resultados.csv';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ------------------------------------------------------------------ contract page
+  const fact = (label, value, extra) => h('div', null, h('small', { text: label }), h('strong', { text: value || 'Não informado' }), extra || null);
+  function publicSupplier(x) {
+    const kind = String(x.tipoPessoa || '').toUpperCase(), ni = digits(x.niFornecedor), name = String(x.nomeRazaoSocialFornecedor || '').trim();
+    if (kind === 'PJ' || (!kind && ni.length === 14)) return [name, ni.length === 14 ? ni : ''];
+    if (kind === 'PE') return [name, ''];
+    return name || ni ? ['Pessoa física (identificação omitida)', ''] : ['', ''];
+  }
+  const day = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(0, 10) : '';
+  function liveTermo(t) {
+    const [fornecedor, cnpj] = publicSupplier(t);
+    return { numero: t.numeroTermoContrato, tipo: t.tipoTermoContratoNome || 'Termo', objeto: t.objetoTermoContrato || t.informativoObservacao,
+      assinatura: day(t.dataAssinatura), fim: day(t.dataVigenciaFim), valor_global: typeof t.valorGlobal === 'number' ? t.valorGlobal : undefined,
+      valor_acrescido: typeof t.valorAcrescido === 'number' ? t.valorAcrescido : undefined, prazo_dias: t.prazoAditadoDias || undefined, fornecedor, cnpj };
+  }
+  function liveArquivo(a) {
+    const url = String(a.url || a.uri || '');
+    return url.startsWith('https://pncp.gov.br/') ? { titulo: a.titulo || 'Documento', tipo: a.tipoDocumentoNome, data: day(a.dataPublicacaoPncp), url } : null;
+  }
+  async function fetchLive(r, kind) {
+    const m = /^(\d{14})-2-(\d+)\/(\d{4})$/.exec(r.id);
+    if (!m) throw new Error('id');
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const res = await fetch(`https://pncp.gov.br/api/pncp/v1/orgaos/${m[1]}/contratos/${m[3]}/${Number(m[2])}/${kind}`, { signal: ctl.signal });
+      if (res.status === 204 || res.status === 404) return [];
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      return Array.isArray(j) ? j : (j.data || []);
+    } finally { clearTimeout(timer); }
+  }
+  function termosList(termos) {
+    if (!termos.length) return h('p', { class: 'meta', text: 'Nenhum termo aditivo ou apostilamento publicado no PNCP para este contrato.' });
+    return h('ul', { class: 'list' }, termos.map(t => h('li', null,
+      h('div', { class: 'top-line' }, h('span', { text: `${t.tipo || 'Termo'} ${t.numero || ''}`.trim() }),
+        h('span', { text: typeof t.valor_global === 'number' ? brl(t.valor_global) : '' })),
+      t.objeto ? h('p', { text: readable(t.objeto) }) : null,
+      h('small', { text: [t.assinatura && 'Assinado em ' + dateBR(t.assinatura), t.fim && 'vigência até ' + dateBR(t.fim),
+        typeof t.valor_acrescido === 'number' && t.valor_acrescido ? 'acréscimo de ' + brl(t.valor_acrescido) : '',
+        t.prazo_dias ? `prazo aditado: ${t.prazo_dias} dias` : '', t.fornecedor ? `fornecedor: ${t.fornecedor}` : ''].filter(Boolean).join(' · ') }))));
+  }
+  function arquivosList(arquivos, r) {
+    if (!arquivos.length) return h('p', { class: 'meta' }, 'Nenhum documento anexado no PNCP. ', ext(r.url, 'Conferir na página oficial ↗'));
+    return h('ul', { class: 'list' }, arquivos.map(a => h('li', null,
+      h('div', { class: 'top-line' }, ext(a.url, (a.titulo || 'Documento') + ' ↗'), h('small', { text: a.tipo || '' })),
+      a.data ? h('small', { text: 'Publicado em ' + dateBR(a.data) }) : null)));
+  }
+
+  function contractView(id, fromSearch) {
+    const r = DB.registros.find(x => x.id === id);
+    if (!r) {
+      app.replaceChildren(h('a', { class: 'back', href: '#/', text: '← Voltar à busca' }),
+        h('div', { class: 'empty' }, h('p', { text: 'Contrato não encontrado nesta base.' }),
+          /^\d{14}-2-\d+\/\d{4}$/.test(id) ? ext(`https://pncp.gov.br/app/contratos/${id.slice(0, 14)}/${id.slice(-4)}/${Number(id.split('-2-')[1].split('/')[0])}`, 'Procurar no PNCP ↗') : null));
+      return;
+    }
+    const title = readable(r.objeto || 'Objeto não informado');
+    document.title = shorten(title, 70) + ' · Fiscaliza SP';
+    const atual = r._v, inicial = r.valor_inicial;
+    const pct = typeof atual === 'number' && typeof inicial === 'number' && inicial > 0 ? (atual - inicial) / inicial : null;
+    const end = endOf(r);
+    let progress = null;
+    if (r.inicio && end) {
+      const a = Date.parse(r.inicio), b = Date.parse(end), n = Date.parse(todaySP);
+      const frac = Math.min(1, Math.max(0, (n - a) / Math.max(1, b - a)));
+      const fill = h('i');
+      fill.style.width = (frac * 100).toFixed(1) + '%';
+      progress = h('div', { class: 'timeline' },
+        h('div', { class: 'meta', text: r._s === 'active' ? `${Math.round(frac * 100)}% do prazo de vigência já decorrido` : STATE[r._s][1] }),
+        h('div', { class: 'bar', role: 'img', 'aria-label': `${Math.round(frac * 100)}% do prazo decorrido` }, fill),
+        h('div', { class: 'ends' }, h('span', { text: 'Início ' + dateBR(r.inicio) }), h('span', { text: 'Fim ' + dateBR(end) })));
+    }
+    const url = siteBase() + contractHash(r.id);
+    const shareText = `Contrato da Prefeitura de São Paulo: ${shorten(title, 110)} · ${brl(atual)} · ${r.fornecedor || ''}`;
+    const watch = store.get('fsp.watch', []);
+    const watching = r.cnpj && watch.some(w => w.cnpj === r.cnpj);
+    const watchBtn = r.cnpj ? h('button', { class: 'btn small', type: 'button', text: watching ? 'Deixar de acompanhar a empresa' : 'Acompanhar esta empresa', onclick: () => {
+      const list = store.get('fsp.watch', []);
+      const i = list.findIndex(w => w.cnpj === r.cnpj);
+      if (i >= 0) list.splice(i, 1);
+      else list.push({ cnpj: r.cnpj, nome: r.fornecedor, visto: DB.registros.filter(x => x._i.cnpjs.includes(r.cnpj)).length });
+      store.set('fsp.watch', list);
+      watchBtn.textContent = i >= 0 ? 'Acompanhar esta empresa' : 'Deixar de acompanhar a empresa';
+      toast(i >= 0 ? 'Empresa removida' : 'Empresa adicionada. Novos contratos aparecem destacados na busca.');
+    } }) : null;
+    const sameSupplier = r.cnpj ? DB.registros.filter(x => x._i.cnpjs.includes(r.cnpj)).length : 0;
+
+    const termosBox = h('div');
+    const arquivosBox = h('div');
+    const detailNote = h('p', { class: 'source-note' });
+    if (r.detalhes_em) {
+      termosBox.append(termosList(r.termos || []));
+      arquivosBox.append(arquivosList(r.arquivos || [], r));
+      detailNote.textContent = `Aditivos e documentos coletados do PNCP em ${dateBR(r.detalhes_em)}.`;
+    } else {
+      termosBox.append(h('p', { class: 'meta', text: 'Consultando o PNCP…' }));
+      arquivosBox.append(h('p', { class: 'meta', text: 'Consultando o PNCP…' }));
+      Promise.allSettled([fetchLive(r, 'termos'), fetchLive(r, 'arquivos')]).then(([t, a]) => {
+        const fail = box => box.replaceChildren(h('p', { class: 'meta' }, 'Não foi possível consultar agora. ', ext(r.url, 'Ver na página oficial do PNCP ↗')));
+        if (t.status === 'fulfilled') termosBox.replaceChildren(termosList(t.value.map(liveTermo).sort((x, y) => (x.assinatura || '').localeCompare(y.assinatura || '')))); else fail(termosBox);
+        if (a.status === 'fulfilled') arquivosBox.replaceChildren(arquivosList(a.value.map(liveArquivo).filter(Boolean), r)); else fail(arquivosBox);
+        if (t.status === 'fulfilled' || a.status === 'fulfilled') detailNote.textContent = 'Aditivos e documentos consultados agora, diretamente na API do PNCP.';
+      });
+    }
+
+    const doc = h('article', { class: 'doc' },
+      h('div', null, badge(r), r.tipo ? h('span', { class: 'tag', text: r.tipo }) : null, r.categoria ? h('span', { class: 'tag', text: r.categoria }) : null),
+      h('h1', { tabindex: '-1', text: shorten(title, 220) }),
+      h('p', { class: 'sub', text: `Contrato nº ${r.numero || '—'} · ${orgName(r)}${r.unidade ? ' · ' + r.unidade : ''}` }),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('small', { text: 'Valor inicial' }), h('strong', { text: brlShort(inicial) }), h('em', { text: brl(inicial) })),
+        h('div', { class: 'kpi' }, h('small', { text: 'Valor atualizado' }), h('strong', { text: brlShort(atual) }),
+          h('em', { text: r.termos?.some(t => typeof t.valor_global === 'number') ? 'conforme último termo publicado' : 'valor global publicado' })),
+        h('div', { class: 'kpi' + (pct > 0.005 ? ' up' : '') }, h('small', { text: 'Variação por aditivos' }),
+          h('strong', { text: pct === null ? '—' : (pct > 0 ? '+' : '') + (pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' }),
+          h('em', { text: pct > 0.25 ? 'acima de 25%: verifique a justificativa no processo' : 'em relação ao valor inicial' })),
+        h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: 'Não publicado' }), h('em', { text: 'pagamentos não constam no PNCP' }))),
+      progress,
+      h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
+        h('div', { class: 'facts' },
+          fact('Empresa contratada', r.fornecedor, r.cnpj ? h('a', { href: '#/busca?m=fornecedor&q=' + r.cnpj, text: `CNPJ ${fmtCNPJ(r.cnpj)} · ${sameSupplier} contrato${sameSupplier > 1 ? 's' : ''} nesta base` }) : null),
+          fact('Órgão contratante', orgName(r), h('small', { text: 'CNPJ ' + fmtCNPJ(r.orgao_cnpj) })),
+          fact('Unidade', r.unidade),
+          fact('Modalidade da contratação', r.modalidade, r.amparo ? h('small', { text: r.amparo }) : null),
+          fact('Processo administrativo', r.processo),
+          fact('Número do contrato', r.numero),
+          fact('Assinatura', dateBR(r.assinatura)),
+          fact('Vigência', `${dateBR(r.inicio)} a ${dateBR(end)}`, end !== r.fim && r.fim ? h('small', { text: `original: até ${dateBR(r.fim)}` }) : null),
+          fact('Publicação no PNCP', dateBR(r.publicacao)),
+          fact('Parcelas', r.parcelas ? `${r.parcelas} × ${brl(r.valor_parcela)}` : ''),
+          fact('Identificador PNCP', r.id),
+          fact('Licitação / compra de origem', r.compra, r.compra_url ? ext(r.compra_url, 'Abrir edital e resultado ↗') : null))),
+      h('section', { class: 'section' }, h('h2', { text: 'Objeto (texto oficial)' }), h('p', { class: 'objeto', text: r.objeto || 'Não informado' }),
+        r.info ? h('p', { class: 'meta', text: 'Informação complementar: ' + r.info }) : null),
+      h('section', { class: 'section' }, h('h2', { text: 'Aditamentos e apostilamentos' }), termosBox),
+      h('section', { class: 'section' }, h('h2', { text: 'Documentos oficiais' }), arquivosBox, detailNote),
+      h('section', { class: 'section' }, h('h2', { text: 'Ainda não disponível nesta base' }),
+        h('p', { class: 'meta', text: 'Estas informações não estão no PNCP de forma estruturada. Elas fazem parte das próximas etapas do projeto e podem constar nos documentos acima ou no processo administrativo.' }),
+        h('div', { class: 'unavailable' }, [['Valor pago e empenhos', 'execução orçamentária municipal'], ['Justificativa da contratação', 'consta no processo/edital'],
+          ['Locais exatos de execução', 'sem geolocalização no PNCP'], ['Fiscal do contrato', 'publicado em atos próprios'],
+          ['Ordens de serviço e medições', 'documentos internos da execução'], ['Histórico de intervenções no mesmo local', 'módulo de investigação']]
+          .map(([a, b]) => h('div', null, h('b', { text: a }), b)))),
+      h('div', { class: 'share' },
+        navigator.share ? h('button', { class: 'btn', type: 'button', text: 'Compartilhar', onclick: () => navigator.share({ title: 'Fiscaliza SP', text: shareText, url }).catch(() => {}) }) : null,
+        ext('https://wa.me/?text=' + encodeURIComponent(shareText + '\n' + url), 'Enviar pelo WhatsApp', 'btn'),
+        h('button', { class: 'btn', type: 'button', text: 'Copiar link permanente', onclick: () => copy(url) }),
+        watchBtn,
+        ext(r.url, 'Fonte oficial no PNCP ↗', 'btn')),
+      h('p', { class: 'source-note', text: 'Todas as informações desta página vêm de registros oficiais publicados pelo órgão contratante no PNCP. O Fiscaliza SP não altera valores nem faz acusações; apenas organiza dados públicos. Valor contratado não equivale a valor pago.' }));
+
+    app.replaceChildren(h('a', { class: 'back', href: '#/', text: '← Voltar à busca', onclick: e => { if (fromSearch) { e.preventDefault(); history.back(); } } }), doc);
+    doc.querySelector('h1').focus({ preventScroll: true });
+  }
+
+  // ------------------------------------------------------------------ about & data pages
+  function aboutView() {
+    document.title = 'Sobre · Fiscaliza SP';
+    const li = (...k) => h('li', null, ...k);
+    app.replaceChildren(h('article', { class: 'prose' },
+      h('h1', { text: 'Sobre o Fiscaliza SP' }),
+      h('p', { text: 'O Fiscaliza SP é um buscador independente dos contratos da Prefeitura de São Paulo. A finalidade é dar publicidade aos contratos e facilitar a fiscalização pela sociedade, independentemente de quem esteja governando.' }),
+      h('div', { class: 'principles' },
+        [['Apartidário', 'Sem vínculo com partidos, candidatos ou governos. O mesmo critério vale para qualquer gestão.'],
+          ['Independente', 'Projeto cidadão, sem financiamento público ou privado e sem anúncios.'],
+          ['Verificável', 'Cada contrato tem link para a fonte oficial. Código e dados são abertos.'],
+          ['Baseado em documentos', 'Mostra apenas o que foi publicado oficialmente. Não faz acusações nem inferências automáticas.']]
+          .map(([a, b]) => h('div', null, h('b', { text: a }), b))),
+      h('h2', { text: 'De onde vêm os dados' }),
+      h('p', null, 'Do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor automático consulta a API oficial todos os dias, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
+      h('p', { text: 'Diferentes secretarias e fundos municipais têm CNPJs próprios. Por isso, o coletor também procura diariamente novos órgãos do Executivo municipal de São Paulo nas publicações nacionais e os inclui automaticamente.' }),
+      h('h2', { text: 'Como ler as informações' }),
+      h('ul', null,
+        li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato; pagamentos e empenhos estão na execução orçamentária, ainda não integrada.'),
+        li(h('b', { text: 'Vigência ' }), 'é calculada pelas datas publicadas, incluindo prorrogações por termo aditivo. Rescisões e suspensões só aparecem se publicadas.'),
+        li(h('b', { text: 'Ausência não é prova. ' }), 'Se um contrato não aparece, ele pode não ter sido publicado no PNCP, ser anterior à obrigação de publicação ou pertencer a um órgão ainda não monitorado.'),
+        li(h('b', { text: 'Busca por finalidade ' }), 'usa um vocabulário público de termos relacionados (por exemplo, “enchentes” também procura drenagem e galerias pluviais). Ela não interpreta a justificativa jurídica do contrato.'),
+        li(h('b', { text: 'Privacidade: ' }), 'fornecedores pessoas físicas nunca têm nome ou CPF republicados aqui.')),
+      h('h2', { text: 'Etapas do projeto' }),
+      h('ol', { class: 'roadmap' },
+        h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
+        li(h('b', { text: 'Monitor. ' }), 'Novos contratos, renovações e aditamentos, com alertas. Já disponível por ', h('a', { href: 'data/novos.xml', text: 'RSS' }), ' e pelo acompanhamento de empresas.'),
+        li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local.'),
+        li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
+      h('h2', { text: 'Correções e contribuições' }),
+      h('p', null, 'Encontrou um erro ou quer ajudar? O projeto é de código aberto: ', ext(REPO, 'github.com/Fernandosr85/fiscaliza-sp'), '. Correções são registradas publicamente.')));
+    app.querySelector('h1').setAttribute('tabindex', '-1');
+    app.querySelector('h1').focus({ preventScroll: true });
+  }
+
+  function dataView() {
+    document.title = 'Dados abertos · Fiscaliza SP';
+    const counts = {};
+    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    const orgs = Object.entries(DB.orgaos || {}).sort((a, b) => (counts[b[0]] || 0) - (counts[a[0]] || 0));
+    app.replaceChildren(h('article', { class: 'prose' },
+      h('h1', { text: 'Dados abertos' }),
+      h('p', { text: 'Toda a base deste site pode ser baixada e reutilizada. Os arquivos são regenerados a cada coleta.' }),
+      h('ul', null,
+        h('li', null, h('a', { href: 'data/contratos.csv', text: 'contratos.csv' }), ': planilha (separador ponto e vírgula, UTF-8), abre no Excel e no LibreOffice.'),
+        h('li', null, h('a', { href: 'data/contratos.json', text: 'contratos.json' }), ': base completa, com aditivos e documentos.'),
+        h('li', null, h('a', { href: 'data/novos.xml', text: 'novos.xml' }), ': feed RSS dos 50 contratos publicados mais recentemente (use em um leitor de RSS para receber novidades).'),
+        h('li', null, h('a', { href: 'data/meta.json', text: 'meta.json' }), ': resumo da última coleta, pendências e avisos.')),
+      h('p', { text: `Base gerada em ${DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'} · ${DB.total.toLocaleString('pt-BR')} contratos · modo: ${DB.modo === 'amostra' ? 'amostra inicial' : 'coleta completa'}.` }),
+      h('h2', { text: `Órgãos monitorados (${orgs.length})` }),
+      h('ul', null, orgs.map(([c, n]) => h('li', null, `${n} · CNPJ ${fmtCNPJ(c)} · `, h('b', { text: `${counts[c] || 0} contratos` })))),
+      h('p', { class: 'meta' }, 'Falta algum órgão? A lista fica em ', ext(REPO + '/blob/main/coletor/orgaos.json', 'coletor/orgaos.json'), ' e aceita sugestões.')));
+    app.querySelector('h1').setAttribute('tabindex', '-1');
+    app.querySelector('h1').focus({ preventScroll: true });
+  }
+
+  // ------------------------------------------------------------------ router
+  let lastRoute = '';
+  function route() {
+    const hash = location.hash || '#/';
+    const path = hash.split('?')[0];
+    document.querySelectorAll('[data-nav]').forEach(a => a.removeAttribute('aria-current'));
+    const nav = n => document.querySelector(`[data-nav="${n}"]`)?.setAttribute('aria-current', 'page');
+    if (path.startsWith('#/contrato/')) {
+      nav('busca');
+      let id = path.slice('#/contrato/'.length);
+      try { id = decodeURIComponent(id); } catch { /* keep raw */ }
+      contractView(id, lastRoute === 'search');
+      window.scrollTo(0, 0);
+    } else if (path === '#/sobre') { nav('sobre'); aboutView(); window.scrollTo(0, 0); }
+    else if (path === '#/dados') { nav('dados'); dataView(); window.scrollTo(0, 0); }
+    else {
+      nav('busca');
+      document.title = 'Fiscaliza SP · Contratos da Prefeitura de São Paulo';
+      searchView();
+    }
+    lastRoute = path.startsWith('#/contrato') ? 'contract' : path === '#/sobre' ? 'about' : path === '#/dados' ? 'data' : 'search';
+  }
+
+  async function boot() {
+    try {
+      const res = await fetch('data/contratos.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      DB = prepare(await res.json());
+    } catch (err) {
+      app.replaceChildren(h('div', { class: 'empty boot' },
+        h('p', { text: 'Não foi possível carregar a base de contratos.' }),
+        h('p', { text: location.protocol === 'file:' ? 'Abrindo o arquivo diretamente do computador o navegador bloqueia a leitura dos dados. Rode “python -m http.server” na pasta do projeto e acesse http://localhost:8000.' : 'Tente recarregar a página em instantes.' })));
+      return;
+    }
+    window.addEventListener('hashchange', route);
+    route();
+  }
+  boot();
+})();
