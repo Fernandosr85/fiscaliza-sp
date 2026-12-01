@@ -118,6 +118,39 @@ class CollectionTests(unittest.TestCase):
         rows = collect.collect_org(api, CNPJ, dt.date(2026, 1, 1), dt.date(2026, 1, 2), {"ignorados": 0})
         self.assertEqual(rows, {})
 
+    def test_failed_window_is_split_and_recorded(self):
+        rec = raw()
+
+        def handler(url, p):
+            if p["dataInicial"] <= "20231001" <= p["dataFinal"]:
+                raise RuntimeError("HTTP Error 500")
+            return {"data": [rec], "totalPaginas": 1}
+
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", handler)])
+        failed = []
+        rows = collect.collect_org(api, CNPJ, dt.date(2023, 9, 18), dt.date(2023, 12, 16), {"ignorados": 0}, failed)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(failed, [{"cnpj": CNPJ, "inicio": "2023-10-01", "fim": "2023-10-01"}])
+
+    def test_main_backfills_empty_org_and_retries_pending_windows(self):
+        detailed = collect.build_from_sample(SAMPLE)[0]  # org 49269236000117
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            collect.write_outputs(out, [detailed], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                  collect.DEFAULT_SITE_URL, [],
+                                  pending_windows=[{"cnpj": "13864377000130", "inicio": "2023-01-01", "fim": "2023-01-31"}])
+            api = FakeApi([])
+            code = collect.main(["--saida", d, "--fim", "2026-11-30", "--max-detalhes", "0"], api=api)
+            self.assertEqual(code, 0)
+            first = {}
+            for url, p in api.calls:
+                first.setdefault(p.get("cnpjOrgao"), []).append((p["dataInicial"], p["dataFinal"]))
+            self.assertEqual(first[CNPJ][0][0], "20210101")                 # no contracts yet: full backfill
+            self.assertEqual(first["49269236000117"][0][0], "20261016")     # covered: last 45 days only
+            self.assertIn(("20230101", "20230131"), first["13864377000130"])  # pending window retried
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(data["registros"][0]["termos"]), 2)          # details preserved
+
     def test_merge_keeps_details_and_newer_version(self):
         detailed = collect.build_from_sample(SAMPLE)[0]
         self.assertEqual(detailed["id"], LIMPEZA)

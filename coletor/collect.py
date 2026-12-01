@@ -285,10 +285,10 @@ def iter_pages(api: Api, params: dict, max_pages: int | None = None):
         page += 1
 
 
-def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict) -> dict:
-    rows = {}
-    for a, b in windows(start, end):
-        params = dict(dataInicial=a.strftime("%Y%m%d"), dataFinal=b.strftime("%Y%m%d"), cnpjOrgao=cnpj)
+def collect_window(api: Api, cnpj: str, a: dt.date, b: dt.date, rows: dict, stats: dict, failed: list):
+    """Collect one publication window; on API failure split it in halves before giving up."""
+    params = dict(dataInicial=a.strftime("%Y%m%d"), dataFinal=b.strftime("%Y%m%d"), cnpjOrgao=cnpj)
+    try:
         for page in iter_pages(api, params):
             for x in page:
                 try:
@@ -304,6 +304,22 @@ def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict) 
                 old = rows.get(r["id"])
                 if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
                     rows[r["id"]] = r
+    except Exception as exc:
+        if (b - a).days >= 1:
+            mid = a + (b - a) // 2
+            log(f"  {cnpj} {a}..{b} falhou ({exc}); dividindo a janela")
+            collect_window(api, cnpj, a, mid, rows, stats, failed)
+            collect_window(api, cnpj, mid + dt.timedelta(days=1), b, rows, stats, failed)
+        else:
+            log(f"  {cnpj} {a}..{b} falhou novamente ({exc}); fica para a próxima execução")
+            failed.append({"cnpj": cnpj, "inicio": a.isoformat(), "fim": b.isoformat()})
+
+
+def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict, failed: list | None = None) -> dict:
+    rows = {}
+    failed = [] if failed is None else failed
+    for a, b in windows(start, end):
+        collect_window(api, cnpj, a, b, rows, stats, failed)
         log(f"{cnpj} {a}..{b}: {len(rows)} contratos únicos até aqui")
     return rows
 
@@ -431,7 +447,8 @@ def write_atomic(path: Path, content: str):
 
 
 def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: dict,
-                  site_url: str, errors: list, generated: dt.datetime | None = None):
+                  site_url: str, errors: list, generated: dt.datetime | None = None,
+                  pending_windows: list | None = None):
     generated = generated or dt.datetime.now(dt.timezone.utc)
     records = sort_records(records)
     org_names = {c: (v.get("nome") if isinstance(v, dict) else str(v)) for c, v in orgs.items()}
@@ -457,6 +474,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "contratos_por_orgao": per_org,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
+        "janelas_pendentes": pending_windows or [],
         "erros": errors,
     }
     write_atomic(out_dir / "contratos.json",
@@ -545,10 +563,29 @@ def main(argv=None, api: Api | None = None) -> int:
         raise SystemExit("Data inicial posterior à final.")
 
     errors = []
-    plan = {cnpj: start for cnpj in orgs}
+    covered = {r.get("orgao_cnpj") for r in base.values()}
+    plan = []  # (cnpj, start, end)
+    for cnpj in orgs:
+        org_start = start if (not base or cnpj in covered or a.inicio) else BACKFILL_START
+        if org_start != start:
+            log(f"{cnpj} sem contratos na base: carga completa desde {org_start}")
+        plan.append((cnpj, org_start, end))
+    previous_meta = load_dataset(a.saida / "meta.json") if base else {}
+    for w in previous_meta.get("janelas_pendentes") or []:
+        try:
+            ws, we = dt.date.fromisoformat(w["inicio"]), dt.date.fromisoformat(w["fim"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if w.get("cnpj") in orgs and ws < start:
+            plan.append((w["cnpj"], ws, we))
+            log(f"repetindo janela pendente {w['cnpj']} {ws}..{we}")
 
     if a.descobrir_dias > 0:
-        days = [end - dt.timedelta(days=i) for i in range(1, a.descobrir_dias + 1)]
+        days, d = [], end
+        while len(days) < a.descobrir_dias:
+            d -= dt.timedelta(days=1)
+            if d.weekday() < 5:  # publications concentrate on business days
+                days.append(d)
         try:
             new_orgs = discover_orgs(api, days, orgs, a.max_paginas_descoberta)
         except Exception as exc:  # discovery is best-effort
@@ -560,20 +597,22 @@ def main(argv=None, api: Api | None = None) -> int:
             write_atomic(ORGAOS_FILE, json.dumps(orgs, ensure_ascii=False, indent=2) + "\n")
             for cnpj, info in new_orgs.items():
                 log(f"novo órgão municipal: {cnpj} {info['nome']}")
-                plan[cnpj] = BACKFILL_START
+                plan.append((cnpj, BACKFILL_START, end))
 
     fresh = {}
     stats = {"ignorados": 0}
-    for cnpj, org_start in plan.items():
-        log(f"== {cnpj} {orgs[cnpj]['nome'] if isinstance(orgs[cnpj], dict) else orgs[cnpj]} desde {org_start}")
-        try:
-            fresh.update(collect_org(api, cnpj, org_start, end, stats))
-        except Exception as exc:
-            errors.append(f"{cnpj}: {exc}")
-            log(f"ERRO ao coletar {cnpj}: {exc}")
-    if len(errors) >= len(plan):
+    failed: list = []
+    for cnpj, org_start, org_end in plan:
+        log(f"== {cnpj} {orgs[cnpj]['nome'] if isinstance(orgs[cnpj], dict) else orgs[cnpj]} {org_start}..{org_end}")
+        for r in collect_org(api, cnpj, org_start, org_end, stats, failed).values():
+            old = fresh.get(r["id"])
+            if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
+                fresh[r["id"]] = r
+    if not fresh and failed and len({w["cnpj"] for w in failed}) >= len(orgs):
         log("Todas as consultas falharam; base existente mantida sem alterações.")
         return 1
+    if failed:
+        errors.append(f"{len(failed)} janela(s) de publicação falharam e serão repetidas na próxima execução")
 
     merged = merge(base, fresh)
     pending = sort_records([r for r in merged.values() if needs_details(r)])[: max(a.max_detalhes, 0)]
@@ -590,7 +629,8 @@ def main(argv=None, api: Api | None = None) -> int:
     period = {"inicio": min(filter(None, [previous_start, start.isoformat()])), "fim": end.isoformat()}
     if stats["ignorados"]:
         errors.append(f"{stats['ignorados']} registros ignorados por identificador ou órgão inesperado")
-    meta = write_outputs(a.saida, list(merged.values()), orgs, "pncp", period, site_url, errors)
+    meta = write_outputs(a.saida, list(merged.values()), orgs, "pncp", period, site_url, errors,
+                         pending_windows=failed)
     log(f"Concluído: {meta['total']} contratos, {meta['detalhes_pendentes']} com detalhes pendentes, "
         f"{api.requests} requisições, {len(errors)} avisos.")
     return 0
