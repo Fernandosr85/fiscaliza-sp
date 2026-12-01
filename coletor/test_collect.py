@@ -25,17 +25,34 @@ def raw(**changes):
 class FakeApi:
     """Answers by URL prefix; records every call."""
 
-    def __init__(self, routes):
+    def __init__(self, routes, budget=None):
         self.routes = routes
         self.calls = []
         self.requests = 0
+        self.budget = budget  # max calls before "time is up"
+        self.consecutive_failures = 0
+
+    def out_of_time(self):
+        return self.budget is not None and len(self.calls) >= self.budget
+
+    @property
+    def unavailable(self):
+        return self.consecutive_failures >= 4
 
     def get(self, url, params=None):
+        if self.out_of_time():
+            raise collect.OutOfTime("budget")
         self.calls.append((url, dict(params or {})))
         self.requests += 1
         for prefix, handler in self.routes:
             if url.startswith(prefix):
-                return handler(url, params or {})
+                try:
+                    result = handler(url, params or {})
+                except Exception:
+                    self.consecutive_failures += 1
+                    raise
+                self.consecutive_failures = 0
+                return result
         return None
 
 
@@ -130,7 +147,52 @@ class CollectionTests(unittest.TestCase):
         failed = []
         rows = collect.collect_org(api, CNPJ, dt.date(2023, 9, 18), dt.date(2023, 12, 16), {"ignorados": 0}, failed)
         self.assertEqual(len(rows), 1)
-        self.assertEqual(failed, [{"cnpj": CNPJ, "inicio": "2023-10-01", "fim": "2023-10-01"}])
+        self.assertEqual(len(failed), 1)
+        w = failed[0]
+        self.assertEqual(w["cnpj"], CNPJ)
+        self.assertTrue(w["inicio"] <= "2023-10-01" <= w["fim"])
+        span = (dt.date.fromisoformat(w["fim"]) - dt.date.fromisoformat(w["inicio"])).days + 1
+        self.assertLessEqual(span, collect.MIN_SPLIT_DAYS)
+
+    def test_outage_stops_quickly_and_keeps_everything_pending(self):
+        def down(url, p):
+            raise RuntimeError("HTTP Error 500")
+
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", down)])
+        failed = []
+        collect.collect_org(api, CNPJ, dt.date(2021, 1, 1), dt.date(2026, 11, 30), {"ignorados": 0}, failed)
+        self.assertLessEqual(len(api.calls), 6)                       # circuit breaker, not hours of retries
+        covered = sum((dt.date.fromisoformat(w["fim"]) - dt.date.fromisoformat(w["inicio"])).days + 1 for w in failed)
+        self.assertEqual(covered, (dt.date(2026, 11, 30) - dt.date(2021, 1, 1)).days + 1)  # nothing lost
+
+    def test_time_budget_saves_progress(self):
+        detailed = collect.build_from_sample(SAMPLE)[0]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            collect.write_outputs(out, [detailed], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                  collect.DEFAULT_SITE_URL, [])
+            api = FakeApi([(collect.API_CONSULTA + "/contratos",
+                            lambda u, p: {"data": [raw(dataPublicacaoPncp="2026-11-20T10:00:00")], "totalPaginas": 1})],
+                          budget=3)
+            self.assertEqual(collect.main(["--saida", d, "--fim", "2026-11-30", "--max-detalhes", "0"], api=api), 0)
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["total"], 2)                    # old record kept + one new one saved
+            self.assertTrue(meta["janelas_pendentes"])            # the rest is queued, not lost
+
+    def test_api_retries_then_raises(self):
+        import urllib.error
+        calls = []
+
+        def opener(req, timeout):
+            calls.append(req.full_url)
+            raise urllib.error.HTTPError(req.full_url, 500, "err", {}, None)
+
+        api = collect.Api(delay=0, opener=opener, sleep=lambda s: None, attempts=3)
+        with self.assertRaises(RuntimeError):
+            api.get("https://pncp.gov.br/x")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(api.consecutive_failures, 1)
 
     def test_main_backfills_empty_org_and_retries_pending_windows(self):
         detailed = collect.build_from_sample(SAMPLE)[0]  # org 49269236000117

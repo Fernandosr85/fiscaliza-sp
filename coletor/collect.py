@@ -61,45 +61,67 @@ def log(*parts):
 
 # --------------------------------------------------------------------------- HTTP
 
-class Api:
-    """Small PNCP client with retries, polite delay and request counting."""
+class OutOfTime(RuntimeError):
+    """Raised when the run's time budget is exhausted."""
 
-    def __init__(self, delay: float = 0.3, opener=urllib.request.urlopen, sleep=time.sleep):
+
+class Api:
+    """Small PNCP client with retries, polite delay, time budget and a circuit breaker."""
+
+    def __init__(self, delay: float = 0.3, opener=urllib.request.urlopen, sleep=time.sleep,
+                 attempts: int = 3, timeout: float = 30, deadline: float | None = None, clock=time.monotonic):
         self.delay = delay
         self.opener = opener
         self.sleep = sleep
+        self.attempts = attempts
+        self.timeout = timeout
+        self.deadline = deadline
+        self.clock = clock
         self.requests = 0
+        self.consecutive_failures = 0
+
+    def out_of_time(self) -> bool:
+        return self.deadline is not None and self.clock() >= self.deadline
+
+    @property
+    def unavailable(self) -> bool:
+        """True after several calls in a row failed even with retries (PNCP likely down)."""
+        return self.consecutive_failures >= 4
 
     def get(self, url: str, params: dict | None = None):
         """Return parsed JSON, or None for 204/404 (no content)."""
         if params:
             url = url + "?" + urllib.parse.urlencode(params)
         last_error = None
-        for attempt in range(5):
+        for attempt in range(self.attempts):
+            if self.out_of_time():
+                raise OutOfTime("tempo máximo da execução atingido")
             if self.requests:
                 self.sleep(self.delay)
             self.requests += 1
             try:
                 req = urllib.request.Request(url, headers={"Accept": "application/json",
                                                            "User-Agent": USER_AGENT})
-                with self.opener(req, timeout=60) as resp:
-                    if resp.status == 204:
-                        return None
-                    body = resp.read()
-                    return json.loads(body) if body.strip() else None
+                with self.opener(req, timeout=self.timeout) as resp:
+                    body = b"" if resp.status == 204 else resp.read()
+                self.consecutive_failures = 0
+                return json.loads(body) if body.strip() else None
             except urllib.error.HTTPError as exc:
                 if exc.code in (204, 404):
+                    self.consecutive_failures = 0
                     return None
                 if exc.code not in (429, 500, 502, 503, 504):
                     raise
                 last_error = exc
                 retry_after = exc.headers.get("Retry-After") if exc.headers else None
-                wait = float(retry_after) if retry_after and retry_after.isdigit() else 2 ** attempt * 2
+                wait = min(float(retry_after), 60) if retry_after and retry_after.isdigit() else 3 * (attempt + 1)
             except (OSError, ValueError) as exc:
                 last_error = exc
-                wait = 2 ** attempt * 2
-            log(f"  tentativa {attempt + 1} falhou ({last_error}); nova tentativa em {wait:.0f}s")
-            self.sleep(wait)
+                wait = 3 * (attempt + 1)
+            if attempt + 1 < self.attempts:
+                log(f"  tentativa {attempt + 1} falhou ({last_error}); nova tentativa em {wait:.0f}s")
+                self.sleep(wait)
+        self.consecutive_failures += 1
         raise RuntimeError(f"Falha ao consultar {url}: {last_error}")
 
 
@@ -285,8 +307,19 @@ def iter_pages(api: Api, params: dict, max_pages: int | None = None):
         page += 1
 
 
+MIN_SPLIT_DAYS = 10
+
+
 def collect_window(api: Api, cnpj: str, a: dt.date, b: dt.date, rows: dict, stats: dict, failed: list):
-    """Collect one publication window; on API failure split it in halves before giving up."""
+    """Collect one publication window; on API failure split it in halves before giving up.
+
+    Windows that still fail (or that cannot run because time is up or PNCP is down)
+    are appended to `failed` and retried by the next run.
+    """
+    pending = {"cnpj": cnpj, "inicio": a.isoformat(), "fim": b.isoformat()}
+    if api.out_of_time() or api.unavailable:
+        failed.append(pending)
+        return
     params = dict(dataInicial=a.strftime("%Y%m%d"), dataFinal=b.strftime("%Y%m%d"), cnpjOrgao=cnpj)
     try:
         for page in iter_pages(api, params):
@@ -304,15 +337,17 @@ def collect_window(api: Api, cnpj: str, a: dt.date, b: dt.date, rows: dict, stat
                 old = rows.get(r["id"])
                 if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
                     rows[r["id"]] = r
+    except OutOfTime:
+        failed.append(pending)
     except Exception as exc:
-        if (b - a).days >= 1:
+        if (b - a).days + 1 > MIN_SPLIT_DAYS and not api.unavailable:
             mid = a + (b - a) // 2
             log(f"  {cnpj} {a}..{b} falhou ({exc}); dividindo a janela")
             collect_window(api, cnpj, a, mid, rows, stats, failed)
             collect_window(api, cnpj, mid + dt.timedelta(days=1), b, rows, stats, failed)
         else:
-            log(f"  {cnpj} {a}..{b} falhou novamente ({exc}); fica para a próxima execução")
-            failed.append({"cnpj": cnpj, "inicio": a.isoformat(), "fim": b.isoformat()})
+            log(f"  {cnpj} {a}..{b} falhou ({exc}); fica para a próxima execução")
+            failed.append(pending)
 
 
 def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict, failed: list | None = None) -> dict:
@@ -527,6 +562,8 @@ def parse_args(argv=None):
                    help="varre N dias recentes de publicações nacionais para descobrir novos CNPJs municipais")
     p.add_argument("--max-paginas-descoberta", type=int, default=40)
     p.add_argument("--atraso", type=float, default=0.3, help="pausa entre requisições, em segundos")
+    p.add_argument("--tempo-max", type=float, default=0,
+                   help="minutos de trabalho antes de salvar e encerrar (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DATA_DIR)
     p.add_argument("--site-url", default=os.environ.get("FISCALIZA_SITE_URL", DEFAULT_SITE_URL))
     return p.parse_args(argv)
@@ -549,6 +586,8 @@ def main(argv=None, api: Api | None = None) -> int:
         return 0
 
     api = api or Api(delay=a.atraso)
+    if a.tempo_max > 0 and api.deadline is None:
+        api.deadline = api.clock() + a.tempo_max * 60
     end = a.fim or today_sp()
     existing = {} if a.substituir else load_dataset(a.saida / "contratos.json")
     base = {} if existing.get("modo") != "pncp" else {r["id"]: r for r in existing.get("registros", [])}
@@ -611,13 +650,19 @@ def main(argv=None, api: Api | None = None) -> int:
     if not fresh and failed and len({w["cnpj"] for w in failed}) >= len(orgs):
         log("Todas as consultas falharam; base existente mantida sem alterações.")
         return 1
+    if api.unavailable:
+        errors.append("PNCP instável: coleta interrompida; o restante fica para a próxima execução")
+        api.consecutive_failures = 0  # give the detail step a fresh chance
     if failed:
-        errors.append(f"{len(failed)} janela(s) de publicação falharam e serão repetidas na próxima execução")
+        errors.append(f"{len(failed)} janela(s) de publicação pendentes; serão repetidas na próxima execução")
 
     merged = merge(base, fresh)
     pending = sort_records([r for r in merged.values() if needs_details(r)])[: max(a.max_detalhes, 0)]
     when = today_sp().isoformat()
     for i, r in enumerate(pending, 1):
+        if api.out_of_time() or api.unavailable:
+            log(f"detalhes interrompidos após {i - 1} contratos (tempo esgotado ou PNCP indisponível)")
+            break
         try:
             merged[r["id"]] = fetch_details(api, r, when)
         except Exception as exc:

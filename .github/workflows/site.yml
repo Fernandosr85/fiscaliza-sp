@@ -54,7 +54,8 @@ jobs:
           MAX_DETALHES: ${{ github.event.inputs.max_detalhes || '800' }}
           FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
-          args=(--descobrir-dias 2 --max-detalhes "$MAX_DETALHES")
+          # Stop and save after 200 min so a slow or unstable PNCP never loses the whole run (job limit: 300 min).
+          args=(--descobrir-dias 2 --max-detalhes "$MAX_DETALHES" --tempo-max 200)
           if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
           python coletor/collect.py "${args[@]}"
       - name: Salvar base atualizada
