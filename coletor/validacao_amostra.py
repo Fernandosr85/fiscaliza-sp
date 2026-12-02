@@ -319,7 +319,11 @@ def main(argv=None, sof=None) -> int:
         log("Base de amostra: nada a sortear.")
         return 1
     deadline = sof.clock() + a.tempo_max * 60 if a.tempo_max > 0 else None
-    snapshot = {"base_gerada_em": data.get("gerado_em"), "commit": os.environ.get("GITHUB_SHA", "")}
+    here = Path(__file__).resolve().parent
+    snapshot = {"base_gerada_em": data.get("gerado_em"), "commit": os.environ.get("GITHUB_SHA", ""),
+                # commit ids change if history is rewritten; file hashes keep the frozen matcher verifiable
+                "sha256_codigo": {n: hashlib.sha256((here / n).read_bytes()).hexdigest()
+                                  for n in ("pagamentos.py", "collect.py", "politica_sof.json")}}
     summary = build(data["registros"], sof, a.semente, collect.today_sp().isoformat(), a.max_consultas, deadline,
                     sof.clock, a.saida, snapshot)
     log(json.dumps({k: summary[k] for k in ("consultas_sof", "erros_sof")}, ensure_ascii=False),

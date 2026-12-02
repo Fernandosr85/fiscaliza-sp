@@ -106,6 +106,18 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(va.main(["--semente", "x", "--saida", d], sof=fake_sof()), 3)
             self.assertEqual((out / "revisao_dificil.csv").read_bytes(), before)
 
+    def test_main_records_code_hashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d) / "contratos.json"
+            data.write_text(json.dumps({"modo": "pncp", "gerado_em": "x", "registros": population()}), encoding="utf-8")
+            old_size, va.SIZE_R = va.SIZE_R, 60
+            try:
+                va.main(["--semente", "s", "--dados", str(data), "--saida", d, "--tempo-max", "0"], sof=fake_sof())
+            finally:
+                va.SIZE_R = old_size
+            summary = json.loads((Path(d) / "amostras.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(summary["sha256_codigo"]["pagamentos.py"]), 64)
+
     def test_budget_exhaustion_is_reported_not_hidden(self):
         with tempfile.TemporaryDirectory() as d:
             _, summary = self.build(d, max_lookups=20)

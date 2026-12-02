@@ -48,6 +48,15 @@ class GateDoesNotBlockLegitimateNumbers(unittest.TestCase):
                   "[CPF omitido]", "[nº omitido]", "área de 120 m²", "12345678901"):  # last: invalid check digits
             self.assertFalse(blocks(s), s)
 
+    def test_github_run_ids_are_exempt_only_inside_their_url(self):
+        run = "46895180176"  # a real Actions run id that happens to pass the CPF checksum
+        self.assertTrue(gate.valid_cpf(run))
+        url = f"https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/{run}"
+        self.assertEqual(gate.scan_text(f"A execução [{run}]({url}) foi cancelada."), [])
+        kinds = lambda text: [k for k, _ in gate.scan_text(text)]
+        self.assertEqual(kinds(f"Fornecedor {run}. Ver {url.replace(run, '123')}"), ["cpf_valido"])  # other id in URL
+        self.assertTrue(gate.scan_text(f"CPF {run} https://example.com/actions/runs/{run}"))
+
     def test_scanning_files_masks_digits_in_report(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "x.json"

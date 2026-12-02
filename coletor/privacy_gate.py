@@ -26,7 +26,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_TARGETS = ["data", "diagnostico", "validacao", "coletor/amostra_pncp.json"]
+DEFAULT_TARGETS = ["data", "diagnostico", "validacao", "coletor/amostra_pncp.json", "README.md", "VALIDACAO.md"]
 EXTENSIONS = {".json", ".csv", ".xml", ".md", ".txt"}
 
 _DASHES = dict.fromkeys(map(ord, "‐‑‒–—―−﹘﹣－"), "-")
@@ -34,6 +34,9 @@ _SPACES = dict.fromkeys(map(ord, "     　"), " ")
 _CONTIGUOUS = re.compile(r"(?<![0-9])[0-9]{11}(?![0-9])")
 _GROUPED = re.compile(r"(?<![0-9])([0-9]{3})([^0-9A-Za-z]{1,2})([0-9]{3})([^0-9A-Za-z]{1,2})"
                       r"([0-9]{3})([^0-9A-Za-z]{1,2})([0-9]{2})(?![0-9])")
+# GitHub resource ids (workflow runs, jobs, artifacts) are 11-digit numbers too; about 1 in 100 passes the CPF
+# checksum by chance. A number is exempt only when the same text carries it inside such a GitHub URL.
+_GITHUB_ID = re.compile(r"github\.com/[^\s)\]]*/actions/(?:runs|jobs|artifacts)/([0-9]+)")
 _LABEL = re.compile(r"\bC\.?\s?P\.?\s?F\b[^0-9A-Za-z\[\]]{0,4}(?:n[º°o.]?)?[^0-9A-Za-z\[\]]{0,4}"
                     r"([0-9][0-9.\-/ ]{0,24})", re.IGNORECASE)
 
@@ -68,7 +71,10 @@ def scan_text(s: str) -> list[tuple[str, str]]:
     """Return (kind, masked excerpt) for every blocking finding in one string."""
     s = ascii_view(s)
     found = []
+    github_ids = set(_GITHUB_ID.findall(s))
     for m in _CONTIGUOUS.finditer(s):
+        if m.group() in github_ids:
+            continue
         if m.start() >= 5 and s[m.start() - 1] == "." and s[m.start() - 5:m.start() - 1].isdigit():
             continue  # SEI process number written without the slash: 6016.20250123456-7
         if valid_cpf(m.group()):

@@ -13,7 +13,7 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 | ID | Item | Situação | Evidência | Critério de fechamento |
 | --- | --- | --- | --- | --- |
 | P1 | CPF nos dados publicados atualmente | implementado | Barreira independente (`coletor/privacy_gate.py`) com resultado de 0 achados na base atual; ela roda nos testes, antes do commit da coleta e antes da publicação do site | P2 e P3 fechados; barreira ativa em todos os workflows que gravam no repositório |
-| P2 | CPF no histórico do Git | aberto | Varredura de todos os objetos do histórico, em 2026-12-02 (seção 4.3): 3.309 achados em 10 versões de 4 arquivos, presentes em 10 dos 15 commits | Histórico reescrito, nova varredura com 0 achados, pedido de limpeza de cache aberto no Suporte do GitHub. **Force push só depois da aprovação do escopo pelo responsável.** |
+| P2 | CPF no histórico do Git | aberto | Varredura de todos os objetos do histórico, em 2026-12-02 (seção 4.3): 3.309 achados em 10 versões de 4 arquivos, presentes em 10 dos 15 commits. A reescrita de teste, numa cópia local sem push, deixou 0 achados (seção 4.5) | Histórico reescrito, nova varredura com 0 achados, pedido de limpeza de cache aberto no Suporte do GitHub. **Force push só depois da aprovação do escopo pelo responsável.** |
 | P3 | Cópias fora do Git: artefatos do Pages, feeds RSS em leitores, caches | aberto | Até 8 artefatos `github-pages` com dados anteriores à correção; expiram até 2026-12-03 (seção 4.3) | Artefatos expirados ou apagados; execuções que apontam para commits antigos tratadas (seção 4.3) |
 | P4 | Coletas rodando com código anterior às correções | fechado | Agendamento pausado no commit `[commit anterior à limpeza]`. A execução [46895180176](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176) (etapa 3, construída sobre `[commit anterior à limpeza]`) foi cancelada em 2026-12-02 durante a consulta, e o passo de gravação foi pulado. Depois disso, `origin/main` não recebeu nenhum commit dessa execução | — |
 | P5 | Nome de pessoa física fornecedora no texto livre (objeto, termos) | aberto | O campo `fornecedor` omite pessoas físicas desde a primeira coleta (650 registros com o marcador). A barreira só detecta CPF, não nomes | Medir na revisão das amostras (coluna `observacao`); decidir uma regra e registrá-la aqui |
@@ -36,6 +36,7 @@ Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens 
 | 2026-12-02 | `[commit anterior à limpeza]` | Primeiro cruzamento com o SOF (v1) | **Defeito encontrado na auditoria:** somava registros e aceitava correspondência única por valor. Nunca publicou valores (seção 4.4) |
 | 2026-12-02 | `[commit anterior à limpeza]` | Remoção de CPF (nomes de MEI e descrições), cruzamento v2, aumento de valor calculado só por termos aditivos, sem enquadramento no limite de 25% | Primeira auditoria externa |
 | 2026-12-02 | `[commit anterior à limpeza]` | Coleta pausada; barreira de privacidade independente; varredura de CPFs sem rótulo, parcialmente mascarados e com rótulo "C.P.F."; dados regenerados | Segunda auditoria externa |
+| 2026-12-02 | `[commit anterior à limpeza]` | Barreira: IDs de recursos do GitHub (execuções, jobs, artefatos) ficam isentos só quando o mesmo número aparece na URL correspondente; `README.md` e `VALIDACAO.md` passam a ser varridos; amostras registram o SHA-256 do código do cruzamento | Falso positivo: o ID de uma execução do Actions citada neste ledger, passa no dígito verificador de CPF |
 | 2026-12-02 | `[commit anterior à limpeza]` | Cruzamento v3 (o número do contrato decide; o valor nunca supera número contraditório); política de exibição vazia até a validação; ferramentas de amostragem e métricas | Segunda auditoria externa |
 
 ---
@@ -108,6 +109,17 @@ Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens 
 | Site no ar | deploy de `[commit anterior à limpeza]`, verificado pela barreira no passo de publicação |
 | Telegram | nenhuma mensagem enviada (nenhuma coleta rodou depois que o envio foi adicionado) |
 
+### 4.5 Reescrita de teste (2026-12-02, cópia local, push desativado)
+
+- **Comando:** `git filter-repo --sensitive-data-removal --invert-paths --path data/` (git-filter-repo 2.47.0), seguido de um commit que devolve `data/` exatamente como publicado em `[commit anterior à limpeza]`.
+- **Árvore final idêntica à atual** (`67e8855…`): o conteúdo do repositório não muda, só o histórico.
+- **Histórico reescrito:**
+  - 17 commits; o commit só de dados `[commit anterior à limpeza]` ficou vazio e foi removido;
+  - primeiro commit alterado: `[commit anterior à limpeza]`;
+  - todos os identificadores de commit mudam;
+  - `[commit anterior à limpeza]`, `[commit anterior à limpeza]` e `[commit anterior à limpeza]` ficam ausentes.
+- **Verificação:** varredura de todos os objetos com 0 CPFs, depois da correção do falso positivo acima; testes passando.
+
 ### 4.4 Valores do SOF já publicados
 
 Nenhum. Todas as versões de `data/contratos.json` no histórico foram verificadas em 2026-12-02 e todas têm 0 registros com campo `sof`. O cruzamento v1, com defeito, nunca chegou a gravar dados.
@@ -118,7 +130,7 @@ Nenhum. Todas as versões de `data/contratos.json` no histórico foram verificad
 
 ### 5.1 Congelamento
 
-A revisão vale para a versão 3 do cruzamento no commit registrado em `validacao/amostras.json`. Qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, que precisam de um novo sorteio, com nova semente.
+A revisão vale para a versão 3 do cruzamento, identificada em `validacao/amostras.json` pelo commit e pelo SHA-256 de `pagamentos.py`, `collect.py` e `politica_sof.json`. O hash continua verificável depois de uma reescrita do histórico, que muda os identificadores dos commits. Qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, que precisam de um novo sorteio, com nova semente.
 
 ### 5.2 Amostra representativa (R)
 
@@ -205,7 +217,8 @@ O script informa se os critérios foram cumpridos, mas **não altera a política
 | 2026-12-02 | Coleta agendada pausada; barreira de privacidade adicionada | `[commit anterior à limpeza]` |
 | 2026-12-02 | Execução da etapa 3 com código antigo cancelada antes de gravar | [46895180176](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176) |
 | 2026-12-02 | Cruzamento v3 e política de exibição vazia | `[commit anterior à limpeza]` |
-| — | Semente da amostra: *a registrar antes do sorteio* | — |
+| 2026-12-02 | Varredura do histórico e reescrita de teste (seções 4.3 e 4.5). **Nada foi enviado ao GitHub**; o escopo foi apresentado ao responsável para aprovação | — |
+| 2026-12-02 | Semente das amostras R e D registrada antes do sorteio: `fiscaliza-sp-validacao-v3-1` | — |
 
 ---
 
