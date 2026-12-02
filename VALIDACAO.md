@@ -20,7 +20,7 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 | P6 | Outros dados pessoais em texto livre (e-mail, telefone, endereço residencial) | aberto | Não coberto pela barreira | Medir na revisão das amostras; ampliar a barreira, se necessário |
 | I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v3 (seção 3.1); testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria | Critérios A1 e A2 (seção 5) cumpridos para cada classe exibida |
 | I2 | Exibição de valores do SOF | implementado | `coletor/politica_sof.json` começa vazio; valores de classes não aprovadas são retirados também dos dados abertos (testes `test_unapproved_status_is_classified_but_amounts_are_withheld` e `test_repository_policy_starts_empty_until_validation`) | Só muda por commit que cite a entrada de aprovação na seção 6 |
-| I3 | Validação por amostragem | aberto | Ferramentas prontas (seção 5); amostras ainda não sorteadas | Amostras sorteadas, revisadas e com métricas registradas na seção 6 |
+| I3 | Validação por amostragem | aberto | Amostras R (300) e D (100) sorteadas em 2026-12-02 (seção 6); revisão manual pendente | Amostras sorteadas, revisadas e com métricas registradas na seção 6 |
 
 Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens P5 e P6 precisam ser medidos antes de qualquer divulgação ampla.
 
@@ -219,6 +219,9 @@ O script informa se os critérios foram cumpridos, mas **não altera a política
 | 2026-12-02 | Cruzamento v3 e política de exibição vazia | `[commit anterior à limpeza]` |
 | 2026-12-02 | Varredura do histórico e reescrita de teste (seções 4.3 e 4.5). **Nada foi enviado ao GitHub**; o escopo foi apresentado ao responsável para aprovação | — |
 | 2026-12-02 | Semente das amostras R e D registrada antes do sorteio: `fiscaliza-sp-validacao-v3-1` | — |
+| 2026-12-02 | Amostras sorteadas: R com 300/300 contratos, todos consultados; D com 100/100, todas as cotas preenchidas após examinar 1.586 contratos; 1.886 consultas ao SOF, 0 erros. Situações em R: `forte` 121, `provavel` 96, `inconclusivo` 35, `nao_encontrado` 32, `conflito` 13, `forte_ressalva` 3, `ambiguo` 0. Proporção ponderada de `forte` na população: 39,5% | [execução do sorteio](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46905677095), `validacao/amostras.json` |
+| 2026-12-02 | **Consequência para A1:** com 121 casos `forte` em R, nem uma revisão sem erros aprova a classe (limite superior de 95% ≈ 2,4% > 2%). Pela seção 5.6, `forte` precisará de uma amostra de extensão com pelo menos 28 casos adicionais sem erro, ou cerca de 115 se houver um erro. `forte_ressalva` (3) e `provavel` (96) seguem a mesma regra. Observação: 32% de R ficou em `provavel`, isto é, o SOF muitas vezes não traz o número do contrato | — |
+| — | Revisão manual das planilhas: *pendente* | — |
 
 ---
 
