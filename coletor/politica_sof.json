@@ -1,0 +1,4 @@
+{
+  "exibir": [],
+  "nota": "SOF match statuses whose amounts the site and the open data publish. A status is added here only after it passes the approval criteria in VALIDACAO.md (criterion A1, representative sample, and A2, hard-case sample), in a commit that cites the ledger entry. Allowed values: forte, forte_ressalva, provavel."
+}

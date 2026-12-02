@@ -69,18 +69,21 @@ Python 3.10+, apenas biblioteca padrão. Abrir o `index.html` direto do disco n�
 
 ## Pagamentos (SOF da Prefeitura)
 
-Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https://apilib.prefeitura.sp.gov.br/store/) (`GET /contratos`) pela chave **ano do contrato + número do processo só com dígitos + CNPJ da empresa**. Essa chave encontra **candidatos**, não uma identidade garantida: um mesmo processo pode gerar vários contratos com a mesma empresa (lotes, recadastramentos). Por isso:
+Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https://apilib.prefeitura.sp.gov.br/store/) (`GET /contratos`) pela chave **ano do contrato + número do processo só com dígitos + CNPJ da empresa**. Essa chave encontra **candidatos**, não uma identidade garantida: um mesmo processo pode gerar vários contratos com a mesma empresa (lotes, recadastramentos). A identidade é decidida pelo **número do contrato**; o valor só serve como evidência adicional e **nunca supera um número contraditório**. Registros com empenho totalmente anulado são descartados antes da comparação, e valores de registros diferentes **nunca são somados**.
 
-| Situação | Regra | O que o site mostra |
+| Situação (`sof.status`) | Regra | Registro escolhido? |
 | --- | --- | --- |
-| `confirmado` | um único registro do SOF corresponde ao contrato: mesmo valor principal (tolerância de 0,5%) ou mesmo número; registros com empenho totalmente anulado são descartados | valores empenhado, liquidado e pago **desse registro** |
-| `ambiguo` | mais de um candidato possível | "Em validação", sem valores; candidatos guardados para revisão |
-| `divergente` | um único registro, mas valor e número diferem do PNCP | "Em validação", sem valores |
-| `nao_encontrado` | nenhum registro para a chave | "Não localizado" |
+| `forte` | exatamente um candidato com o mesmo número de contrato, órgão compatível e mesmo valor principal (tolerância de 0,5% ou R$ 1) | sim |
+| `forte_ressalva` | exatamente um candidato com o mesmo número e órgão compatível, mas valor principal diferente | sim |
+| `provavel` | o SOF não traz número para comparar; um único candidato com mesmo valor e órgão compatível | sim |
+| `ambiguo` | mais de um candidato atende à regra | não |
+| `conflito` | o número do contrato no SOF contradiz o do PNCP (mesmo que o valor coincida) | não |
+| `inconclusivo` | sem número nem valor que confirmem a correspondência | não |
+| `nao_encontrado` | nenhum registro para a chave | não |
 
-Valores de registros diferentes **nunca são somados**. Contratos confirmados em andamento são reconsultados semanalmente; os demais casos, a cada 30 dias. Fornecedores pessoas físicas não são consultados. O `meta.json` publica a contagem por situação.
+**Classificar não é exibir.** Os valores (empenhado, liquidado, pago) só são publicados, no site e nos dados abertos, para as situações listadas em [`coletor/politica_sof.json`](coletor/politica_sof.json). A lista começa **vazia**: uma situação só entra nela depois de aprovada na conferência manual por amostragem descrita em [`VALIDACAO.md`](VALIDACAO.md). Para as demais, o site mostra "Em validação", "Não atribuído" ou "Não localizado", e os dados abertos trazem só a situação e as relações de cada candidato (número, órgão, valor: igual ou diferente), sem valores.
 
-Validação: a chave foi testada em 6 contratos reais de 6 órgãos (6 localizados, valor principal igual ao do PNCP). Isso **não** estima a taxa de erro (com 0 erros em 6 casos, o limite superior de 95% ainda é de cerca de 39%). Uma amostra maior, conferida em documentos, está planejada antes de qualquer uso investigativo desses valores.
+Contratos com registro escolhido são reconsultados semanalmente enquanto estão em andamento; os demais casos, a cada 30 dias. Fornecedores pessoas físicas não são consultados. O `meta.json` publica a contagem por situação e as classes exibidas.
 
 Para ativar: cadastre-se no portal de APIs da Prefeitura, inscreva a aplicação na API **SOF v4**, gere as chaves de produção e crie os segredos `SOF_CONSUMER_KEY` e `SOF_CONSUMER_SECRET` no repositório.
 
@@ -88,6 +91,7 @@ Para ativar: cadastre-se no portal de APIs da Prefeitura, inscreva a aplicação
 
 - Fornecedores pessoas físicas: nome e CPF nunca são republicados.
 - Números de CPF são removidos de **todos** os textos publicados (nomes de MEI do tipo "NOME 12345678900", descrições de objeto, termos aditivos, títulos de documentos), no coletor e novamente no navegador. Nomes de empresas e CNPJs são mantidos.
+- **Barreira de publicação independente:** [`coletor/privacy_gate.py`](coletor/privacy_gate.py) não reutiliza o código do coletor. Ele varre todos os arquivos que seriam publicados (dados, diagnósticos e o site montado) à procura de CPFs válidos em qualquer formatação (pontuação variada, espaços especiais, dígitos Unicode, rótulos como "C.P.F. nº"). Se encontrar algum, interrompe o commit e a publicação. O relatório mascara os dígitos.
 - Pedidos do SP 156 só são usados de forma agregada; endereços individuais não são publicados.
 - Pedidos de remoção ou correção: [issues](https://github.com/Fernandosr85/fiscaliza-sp/issues).
 
@@ -115,7 +119,7 @@ Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `pyth
 
 ## Limitações (leia antes de divulgar conclusões)
 
-- **Valor contratado não é valor pago.** O valor pago vem do SOF, não do PNCP. Contratos ainda não cruzados aparecem como "Em consulta"; os não localizados no SOF, como "Não localizado", sem estimativa.
+- **Valor contratado não é valor pago.** O valor pago vem do SOF, não do PNCP, e só é exibido para tipos de correspondência aprovados na validação (ver Pagamentos). Contratos ainda não cruzados aparecem como "Em consulta"; os demais, como "Em validação", "Não atribuído" ou "Não localizado", sem estimativa.
 - **Ausência não é prova.** Contratos não publicados no PNCP, anteriores à obrigação de publicação ou de órgãos não monitorados não aparecem.
 - **Aumento de valor** só é calculado a partir de termos aditivos publicados, comparando com o valor global original. O campo "valor inicial" do PNCP não é usado para medir aumentos, porque em muitos registros municipais ele não equivale ao valor global. A lista de maiores aumentos é descritiva: aumentos podem vir de prorrogação, reajuste, reequilíbrio ou acréscimo, e o site não faz enquadramento jurídico (por exemplo, no limite do art. 125 da Lei 14.133).
 - **Contratos antigos:** a coleta incremental olha as publicações recentes; por isso, contratos vigentes têm registro, termos e documentos relidos a cada 30 dias.
@@ -129,8 +133,8 @@ Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `pyth
 
 1. **Buscador:** pesquisa pública de contratos, empresas e finalidades. *(em funcionamento)*
 2. **Monitor:** novos contratos, aditamentos, contratos a vencer e maiores aumentos de valor por termo (descritivo), com RSS e Telegram. *(em funcionamento)*
-3. **Investigação:** cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. *(iniciada: pagamentos por contrato via SOF)*
-4. **Inteligência artificial:** assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.
+3. **Investigação:** cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. *(bloqueada até o fechamento dos itens críticos de privacidade e identidade contratual em [`VALIDACAO.md`](VALIDACAO.md))*
+4. **Inteligência artificial:** assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência. *(bloqueada pela mesma condição)*
 
 ## Contribuir
 

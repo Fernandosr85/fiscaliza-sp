@@ -602,9 +602,13 @@ def write_atomic(path: Path, content: str):
 
 def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: dict,
                   site_url: str, errors: list, generated: dt.datetime | None = None,
-                  pending_windows: list | None = None):
+                  pending_windows: list | None = None, sof_policy: list | None = None):
     generated = generated or dt.datetime.now(dt.timezone.utc)
+    approved = sof_display_policy() if sof_policy is None else list(sof_policy)
     records = sort_records([sanitize_record(r) for r in records])
+    for r in records:
+        if r.get("sof"):
+            r["sof"] = public_sof(r["sof"], approved)
     org_names = {c: (v.get("nome") if isinstance(v, dict) else str(v)) for c, v in orgs.items()}
     dataset = {
         "versao": 2,
@@ -615,6 +619,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "orgaos": org_names,
         "total": len(records),
         "avisos": errors,
+        "pagamentos_exibidos": approved,
         "registros": records,
     }
     per_org = {}
@@ -628,7 +633,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "orgaos_consultados": len(orgs),
         "contratos_por_orgao": per_org,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
-        "pagamentos_sof": sof_coverage(records),
+        "pagamentos_sof": sof_coverage(records, approved),
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
         "janelas_pendentes": pending_windows or [],
         "erros": errors,
@@ -652,20 +657,49 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
     return meta
 
 
-def sof_coverage(records) -> dict:
-    """Counts by SOF match status; entries from the old summing matcher count as 'em_revisao'."""
-    out = {"consultados": 0, "confirmados": 0, "ambiguos": 0, "divergentes": 0, "nao_encontrados": 0, "em_revisao": 0}
+SOF_POLICY_FILE = Path(__file__).with_name("politica_sof.json")
+SOF_DISPLAYABLE = ("forte", "forte_ressalva", "provavel")  # statuses that point to one chosen SOF record
+SOF_CHOSEN_KEYS = ("principal", "aditamentos", "reajustes", "empenhado_total", "anulado", "empenhado",
+                   "liquidado", "pago", "codigo", "numero", "modalidade", "evidencia")
+
+
+def sof_display_policy(path: Path | None = None) -> list:
+    """Statuses approved for display (VALIDACAO.md). Missing file means nothing is approved."""
+    path = path or SOF_POLICY_FILE
+    try:
+        approved = json.loads(path.read_text(encoding="utf-8")).get("exibir") or []
+    except FileNotFoundError:
+        return []
+    bad = [s for s in approved if s not in SOF_DISPLAYABLE]
+    if bad:
+        raise ValueError(f"{path.name}: these statuses cannot be displayed: {bad}")
+    return list(approved)
+
+
+def public_sof(s, approved):
+    """Amounts and the chosen record are published only for approved statuses; candidates lose their amounts."""
+    if not isinstance(s, dict) or s.get("status") in approved:
+        return s
+    out = {k: v for k, v in s.items() if k not in SOF_CHOSEN_KEYS}
+    if isinstance(out.get("candidatos"), list):
+        out["candidatos"] = [{k: v for k, v in c.items() if k not in ("principal", "pago")}
+                             for c in out["candidatos"] if isinstance(c, dict)]
+    return out
+
+
+def sof_coverage(records, approved=()) -> dict:
+    """Counts by SOF match status; results of older matcher versions count as 'em_revisao'."""
+    statuses = ("forte", "forte_ressalva", "provavel", "conflito", "ambiguo", "inconclusivo", "nao_encontrado")
+    out = {"consultados": 0, "em_revisao": 0, **{k: 0 for k in statuses}}
     for r in records:
         s = r.get("sof")
         if not s:
             continue
         out["consultados"] += 1
-        if s.get("v") != 2:
-            out["em_revisao"] += 1
-        else:
-            key = {"confirmado": "confirmados", "ambiguo": "ambiguos", "divergente": "divergentes",
-                   "nao_encontrado": "nao_encontrados"}.get(s.get("status"), "em_revisao")
-            out[key] += 1
+        key = s.get("status") if s.get("v") == 3 and s.get("status") in statuses else "em_revisao"
+        out[key] += 1
+    out["classes_exibidas"] = list(approved)
+    out["exibidos"] = sum(out[k] for k in approved)
     return out
 
 

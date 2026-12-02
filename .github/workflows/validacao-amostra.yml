@@ -1,0 +1,50 @@
+name: Montar amostras de validação (PNCP × SOF)
+
+# Manual only. Draws the representative sample (300 contracts, stratified by agency) and the hard-case
+# sample (100 contracts), runs the frozen matcher on them and commits blind review sheets to validacao/.
+# Protocol and approval criteria: VALIDACAO.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      semente:
+        description: "Semente pública do sorteio (registre-a no VALIDACAO.md antes de rodar)"
+        required: true
+        default: "fiscaliza-sp-validacao-v3-1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: validacao-amostra
+  cancel-in-progress: false
+
+jobs:
+  amostras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testes
+        run: python -m unittest discover -s coletor -q
+      - name: Sortear e consultar o SOF
+        env:
+          SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
+          SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
+          SEMENTE: ${{ inputs.semente }}
+        run: python coletor/validacao_amostra.py --semente "$SEMENTE" --tempo-max 60
+      - name: Barreira de privacidade
+        run: python coletor/privacy_gate.py validacao
+      - name: Salvar amostras (somente dados públicos, sem credenciais)
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add validacao/
+          git diff --cached --quiet || git commit -m "Validation samples (seed: ${SEMENTE})"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}"
+          git push
+        env:
+          SEMENTE: ${{ inputs.semente }}

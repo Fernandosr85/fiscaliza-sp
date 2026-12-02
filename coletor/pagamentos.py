@@ -3,10 +3,11 @@
 
 Candidate key, validated against real records: contract year + process number
 (digits only) + supplier CNPJ on GET /contratos. A key can return several SOF
-contracts (lots, re-registrations), so a payment is attributed only when exactly
-one candidate agrees with the PNCP contract (principal value or contract number).
-Amounts are never summed across candidates; ambiguous cases keep the candidate
-list for review and show no paid amount.
+contracts (lots, re-registrations). Identity is decided by the contract number
+(numOriginalContrato vs PNCP number) with a compatible agency; the amount is only
+supporting evidence and never overrides a contradictory number. Amounts are never
+summed across candidates. Only 'forte' and 'forte_ressalva' matches are displayed
+until the validation samples (VALIDACAO.md) say otherwise.
 
 Credentials (GitHub secrets): SOF_CONSUMER_KEY + SOF_CONSUMER_SECRET
 (OAuth2 client_credentials). Without them the script exits doing nothing.
@@ -23,6 +24,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -115,7 +117,9 @@ def eligible(r: dict) -> bool:
     return len(r.get("cnpj", "")) == 14 and len(collect.digits(r.get("processo"))) >= 10
 
 
-SOF_VERSION = 2
+SOF_VERSION = 3
+ORG_STOPWORDS = {"secretaria", "municipal", "municipio", "prefeitura", "pmsp", "sao", "paulo", "fundo",
+                 "das", "dos", "para", "com"}
 
 
 def near(a, b) -> bool:
@@ -128,84 +132,138 @@ def alive(it: dict) -> bool:
     return (it.get("valEmpenhadoLiquido") or 0) > 0 or (it.get("valPago") or 0) > 0 or not it.get("valTotalEmpenhado")
 
 
-def same_number(it: dict, r: dict) -> bool:
-    a = collect.digits(it.get("numOriginalContrato")).lstrip("0")
-    b = collect.digits(r.get("numero")).lstrip("0")
-    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+def number_parts(value):
+    """('015/2026-SMTUR' -> (15, 2026)); ('00038' -> (38, None)); None when there is no number."""
+    groups = re.findall(r"\d+", str(value or ""))
+    if not groups:
+        return None
+    year = next((int(g) for g in groups[1:] if len(g) == 4 and 1990 <= int(g) <= 2100), None)
+    return int(groups[0]), year
+
+
+def number_relation(it: dict, r: dict) -> str:
+    """'igual' | 'diferente' | 'indisponivel' between SOF numOriginalContrato and PNCP contract number."""
+    a, b = number_parts(it.get("numOriginalContrato")), number_parts(r.get("numero"))
+    if not a or not b:
+        return "indisponivel"
+    if a[0] != b[0] or (a[1] and b[1] and a[1] != b[1]):
+        return "diferente"
+    return "igual"
+
+
+def _tokens(*names) -> set:
+    words = set()
+    for n in names:
+        folded = unicodedata.normalize("NFD", str(n or "")).encode("ascii", "ignore").decode().lower()
+        words |= {w for w in re.findall(r"[a-z]{4,}", folded) if w not in ORG_STOPWORDS}
+    return words
+
+
+def org_relation(it: dict, r: dict) -> str:
+    sof, pncp = _tokens(it.get("txtDescricaoOrgao")), _tokens(r.get("orgao"), r.get("unidade"))
+    if not sof or not pncp:
+        return "indisponivel"
+    return "compativel" if sof & pncp else "incompativel"
 
 
 def classify(items: list, r: dict):
-    """Return (status, chosen item or None). Amounts are never summed across SOF records.
+    """Return (status, chosen item or None, evidence per candidate). Amounts are never summed.
 
-    confirmado:  exactly one SOF record can be the contract (value or number agrees)
-    divergente:  a single SOF record exists but neither its principal nor its number agrees
-    ambiguo:     several SOF records could be the contract; nothing is attributed
+    Identity comes from the contract number, never from the amount alone:
+      forte           exactly one candidate with the same contract number and a compatible agency,
+                      and the same principal value
+      forte_ressalva  same as forte, but the principal value differs (financial caveat)
+      provavel        no number to compare; exactly one candidate with the same value and agency
+      conflito        the candidates' numbers contradict the PNCP number (a matching value never
+                      overrides a contradictory identifier)
+      ambiguo         more than one candidate fits
+      inconclusivo    a single candidate without number agreement and without value agreement
     """
     base = r.get("valor_global") if isinstance(r.get("valor_global"), (int, float)) else r.get("valor_inicial")
-    if len(items) == 1:
-        it = items[0]
-        return ("confirmado", it) if near(it.get("valPrincipal"), base) or same_number(it, r) else ("divergente", None)
-    pool = [it for it in items if near(it.get("valPrincipal"), base)]
-    pool = [it for it in pool if alive(it)] or pool
-    if len(pool) == 1:
-        return "confirmado", pool[0]
-    numbered = [it for it in (pool or items) if same_number(it, r)]
-    if len(numbered) == 1 and (not pool or numbered[0] in pool):
-        return "confirmado", numbered[0]
-    return "ambiguo", None
+    pool = [it for it in items if alive(it)] or list(items)
+    ev = [{"item": it, "numero": number_relation(it, r), "valor": near(it.get("valPrincipal"), base),
+           "orgao": org_relation(it, r)} for it in pool]
+    strong = [e for e in ev if e["numero"] == "igual" and e["orgao"] != "incompativel"]
+    if len(strong) == 1:
+        e = strong[0]
+        return ("forte" if e["valor"] else "forte_ressalva"), e["item"], ev
+    if len(strong) > 1:
+        return "ambiguo", None, ev
+    probable = [e for e in ev if e["numero"] == "indisponivel" and e["valor"] and e["orgao"] != "incompativel"]
+    if len(probable) == 1 and not any(e["numero"] == "igual" for e in ev):
+        return "provavel", probable[0]["item"], ev
+    if len(probable) > 1:
+        return "ambiguo", None, ev
+    if any(e["numero"] == "diferente" for e in ev):
+        return "conflito", None, ev
+    return "inconclusivo", None, ev
 
 
 def summarize(items: list, year: str, when: str, r: dict | None = None) -> dict:
-    status, it = classify(items, r or {})
+    status, it, ev = classify(items, r or {})
     out = {"v": SOF_VERSION, "status": status, "em": when, "ano": int(year), "registros": len(items)}
     if it is not None:
         for src, dst in AMOUNTS.items():
             v = it.get(src)
             out[dst] = round(float(v), 2) if isinstance(v, (int, float)) else 0.0
-        out["codigo"] = it.get("codContrato")
-        out["numero"] = str(it.get("numOriginalContrato") or "").strip()
-        out["modalidade"] = it.get("txtDescricaoModalidade") or ""
-    else:
-        out["candidatos"] = [collect.compact({"codigo": c.get("codContrato"),
-                                              "numero": str(c.get("numOriginalContrato") or "").strip(),
-                                              "principal": c.get("valPrincipal"), "pago": c.get("valPago")})
-                             for c in items[:5]]
-    return collect.compact(out) | ({k: out[k] for k in ("pago", "liquidado", "empenhado") if k in out})
+        chosen = next(e for e in ev if e["item"] is it)
+        out.update(codigo=it.get("codContrato"), numero=str(it.get("numOriginalContrato") or "").strip(),
+                   modalidade=it.get("txtDescricaoModalidade") or "",
+                   evidencia={"numero": chosen["numero"], "valor": chosen["valor"], "orgao": chosen["orgao"]})
+    out["candidatos"] = [collect.compact({"codigo": e["item"].get("codContrato"),
+                                          "numero": str(e["item"].get("numOriginalContrato") or "").strip(),
+                                          "orgao_sof": e["item"].get("txtDescricaoOrgao"),
+                                          "principal": e["item"].get("valPrincipal"), "pago": e["item"].get("valPago"),
+                                          "rel_numero": e["numero"], "rel_valor": e["valor"], "rel_orgao": e["orgao"]})
+                         for e in ev[:5]]
+    return out
 
 
-def lookup(sof: Sof, r: dict, when: str) -> dict:
+def fetch_candidates(sof: Sof, r: dict):
+    """(year, raw SOF items) for the first candidate year with any record; (None, []) when none has."""
     proc, cnpj = collect.digits(r["processo"]), r["cnpj"]
     for year in candidate_years(r):
         items = contract_list(sof.get("/contratos", {"anoContrato": year, "numProcesso": proc, "numCpfCnpj": cnpj}))
         if items:
-            return summarize(items, year, when, r)
-    return {"v": SOF_VERSION, "status": "nao_encontrado", "em": when}
+            return year, items
+    return None, []
 
 
-def due(r: dict, today: dt.date) -> bool:
+def lookup(sof: Sof, r: dict, when: str) -> dict:
+    year, items = fetch_candidates(sof, r)
+    if not items:
+        return {"v": SOF_VERSION, "status": "nao_encontrado", "em": when}
+    return summarize(items, year, when, r)
+
+
+def due(r: dict, today: dt.date, approved=()) -> bool:
     s = r.get("sof")
     if not s or s.get("v") != SOF_VERSION:  # never checked, or checked by the old summing matcher
         return True
+    if s.get("status") in approved and "pago" not in s:  # approved after its amounts were withheld
+        return True
     age = (today - dt.date.fromisoformat(s["em"])).days
-    if s.get("status") != "confirmado":
+    if s.get("status") not in collect.SOF_DISPLAYABLE:  # nothing chosen: retry the lookup monthly
         return age >= RETRY_NOT_FOUND_DAYS
     end = max([r.get("fim") or ""] + [t.get("fim") or "" for t in r.get("termos") or []])
     running = not end or end >= (today - dt.timedelta(days=90)).isoformat()
     return age >= (REFRESH_ACTIVE_DAYS if running else REFRESH_ENDED_DAYS)
 
 
-def plan(records: list, today: dt.date) -> list:
-    todo = [r for r in records if eligible(r) and due(r, today)]
+def plan(records: list, today: dt.date, approved=()) -> list:
+    todo = [r for r in records if eligible(r) and due(r, today, approved)]
     never = sorted((r for r in todo if (r.get("sof") or {}).get("v") != SOF_VERSION),
                    key=lambda r: r.get("publicacao", ""), reverse=True)
     stale = sorted((r for r in todo if (r.get("sof") or {}).get("v") == SOF_VERSION), key=lambda r: r["sof"]["em"])
     return never + stale
 
 
-def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | None, clock=time.monotonic) -> dict:
-    stats = {"consultados": 0, "confirmado": 0, "ambiguo": 0, "divergente": 0, "nao_encontrado": 0, "erros": 0}
+def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | None, clock=time.monotonic,
+        approved=()) -> dict:
+    stats = {"consultados": 0, "forte": 0, "forte_ressalva": 0, "provavel": 0, "conflito": 0, "ambiguo": 0,
+             "inconclusivo": 0, "nao_encontrado": 0, "erros": 0}
     when = today.isoformat()
-    for r in plan(records, today)[:limit]:
+    for r in plan(records, today, approved)[:limit]:
         if (deadline is not None and clock() >= deadline) or sof.unavailable:
             break
         try:
@@ -240,7 +298,8 @@ def main(argv=None, sof: Sof | None = None) -> int:
         log("Base de amostra: cruzamento com o SOF ignorado.")
         return 0
     deadline = sof.clock() + a.tempo_max * 60 if a.tempo_max > 0 else None
-    stats = run(data["registros"], sof, collect.today_sp(), a.max, deadline, sof.clock)
+    stats = run(data["registros"], sof, collect.today_sp(), a.max, deadline, sof.clock,
+                collect.sof_display_policy())
     log(f"SOF concluído: {stats}, {sof.requests} requisições")
     meta = json.loads((a.saida / "meta.json").read_text(encoding="utf-8")) if (a.saida / "meta.json").exists() else {}
     avisos = [x for x in data.get("avisos", []) if not x.startswith("SOF")]

@@ -187,16 +187,23 @@
   const scrubCpf = v => String(v ?? '').replace(CPF_LABELLED, 'CPF [omitido]').replace(CPF_FORMATTED, '[CPF omitido]')
     .replace(CPF_BARE, (m, pre, d) => pre + (cpfValid(d) ? '[nº omitido]' : d));
   const scrubName = v => scrubCpf(String(v ?? '').replace(/\s*\b\d{11}\b/g, '')).trim();
-  // Payments are shown only for an unambiguous SOF match (matcher v2).
-  const sofOk = r => !!(r.sof && r.sof.v === 2 && r.sof.status === 'confirmado');
+  // Payments are shown only for match classes approved in VALIDACAO.md (listed by the collector in
+  // DB.pagamentos_exibidos, from coletor/politica_sof.json) and only when the record carries the amounts.
+  const sofOk = r => !!(r.sof && r.sof.v === 3 && (DB.pagamentos_exibidos || []).includes(r.sof.status) && typeof r.sof.pago === 'number');
   const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;
   function sofState(r) {
     const s = r.sof;
-    if (!s || s.v !== 2) return ['Em consulta', 'cruzamento com o SOF em andamento'];
-    if (s.status === 'nao_encontrado') return ['Não localizado', `sem registro no SOF para este processo e empresa (consulta em ${dateBR(s.em)})`];
-    if (s.status === 'ambiguo') return ['Em validação', `${s.registros} registros no SOF para o mesmo processo e empresa; nenhum valor é atribuído até haver correspondência inequívoca`];
-    if (s.status === 'divergente') return ['Em validação', 'há um registro no SOF, mas valor e número não coincidem com o PNCP; valor não exibido'];
-    return ['Em consulta', ''];
+    if (!s || s.v !== 3) return ['Em consulta', 'cruzamento com o SOF em andamento'];
+    const T = {
+      nao_encontrado: ['Não localizado', `sem registro no SOF para este processo e empresa (consulta em ${dateBR(s.em)})`],
+      forte: ['Em validação', 'há um registro no SOF com o mesmo número de contrato; os valores serão exibidos depois que este tipo de correspondência for aprovado na validação por amostragem'],
+      forte_ressalva: ['Em validação', 'há um registro no SOF com o mesmo número de contrato, mas com valor diferente; valores não exibidos até a validação por amostragem'],
+      provavel: ['Em validação', 'há um registro no SOF com o mesmo valor, mas sem número de contrato para confirmar a identidade; valores não exibidos até a validação'],
+      conflito: ['Não atribuído', 'o registro do SOF para este processo e empresa tem outro número de contrato; nenhum valor é atribuído'],
+      ambiguo: ['Em validação', `${s.registros} registros no SOF poderiam corresponder a este contrato; nenhum valor é atribuído`],
+      inconclusivo: ['Em validação', 'o registro do SOF não tem número nem valor que confirmem a correspondência'],
+    };
+    return T[s.status] || ['Em consulta', ''];
   }
   const fmtPct = x => (x * 100).toLocaleString('pt-BR', { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + '%';
   function prepare(data) {
@@ -580,6 +587,7 @@
             h('div', null, h('span', { text: 'Empenhado' }), h('div', { class: 'bar' }, seg(r.sof.empenhado, 'b-emp')), h('b', { text: brlShort(r.sof.empenhado) })),
             h('div', null, h('span', { text: 'Liquidado' }), h('div', { class: 'bar' }, seg(r.sof.liquidado, 'b-liq')), h('b', { text: brlShort(r.sof.liquidado) })),
             h('div', null, h('span', { text: 'Pago' }), h('div', { class: 'bar' }, seg(r.sof.pago, 'b-pago')), h('b', { text: brlShort(r.sof.pago) }))),
+          r.sof.status === 'forte_ressalva' ? h('div', { class: 'notice' }, 'O registro do SOF tem o mesmo número de contrato, mas o valor principal difere do PNCP (', brl(r.sof.principal), ' no SOF). Pode haver reajuste, aditamento ou registro desatualizado em uma das fontes.') : null,
           h('p', { class: 'meta', text: 'Empenhado: valor reservado no orçamento. Liquidado: serviço ou entrega atestado pela Prefeitura. Pago: valor efetivamente transferido à empresa.' }),
           h('div', { class: 'facts' },
             fact('Nº do contrato no SOF', r.sof.numero || String(r.sof.codigo || '')),
@@ -588,7 +596,7 @@
             fact('Empenhos anulados', brl(r.sof.anulado)),
             fact('Registros no SOF', String(r.sof.registros || 1), r.sof.registros > 1 ? h('small', { text: 'só o registro correspondente a este contrato é usado; os demais não são somados' }) : null),
             fact('Consultado em', dateBR(r.sof.em))),
-          h('p', { class: 'source-note', text: 'Fonte: Sistema de Orçamento e Finanças (SOF) da Prefeitura de São Paulo, via API-SOF. O registro é localizado pelo processo e CNPJ da empresa e só é exibido quando corresponde a este contrato sem ambiguidade (mesmo valor ou mesmo número). Atualizado semanalmente para contratos em andamento.' }));
+          h('p', { class: 'source-note', text: 'Fonte: Sistema de Orçamento e Finanças (SOF) da Prefeitura de São Paulo, via API-SOF. O registro é localizado pelo processo e pelo CNPJ da empresa e só é exibido quando traz o mesmo número de contrato, de um órgão compatível. Valor igual, sozinho, não basta. Atualizado semanalmente para contratos em andamento.' }));
       })() : null,
       h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
         h('div', { class: 'facts' },
@@ -734,12 +742,12 @@
         li(h('b', { text: 'Ausência não é prova. ' }), 'Se um contrato não aparece, ele pode não ter sido publicado no PNCP, ser anterior à obrigação de publicação ou pertencer a um órgão ainda não monitorado.'),
         li(h('b', { text: 'Busca por finalidade ' }), 'usa um vocabulário público de termos relacionados (por exemplo, “enchentes” também procura drenagem e galerias pluviais). Ela não interpreta a justificativa jurídica do contrato.'),
         li(h('b', { text: 'Privacidade: ' }), 'fornecedores pessoas físicas não têm nome nem CPF republicados, e números de CPF são removidos de todos os textos (inclusive de nomes de MEI e de descrições de objeto). Encontrou um dado pessoal? Peça a remoção pelo GitHub.'),
-        li(h('b', { text: 'Pagamentos: ' }), 'o valor pago só aparece quando um único registro do SOF corresponde ao contrato (mesmo valor ou mesmo número). Quando há mais de um candidato ou os dados divergem, o site mostra “Em validação” e não atribui valores.')),
+        li(h('b', { text: 'Pagamentos: ' }), 'o registro do SOF só é atribuído a um contrato quando traz o mesmo número de contrato, de um órgão compatível. Valor igual, sozinho, não basta; número diferente impede a atribuição. Além disso, um tipo de correspondência só passa a ter valores exibidos depois de aprovado numa conferência manual por amostragem, registrada no ledger de validação do repositório. Até lá, o site mostra “Em validação”.')),
       h('h2', { text: 'Etapas do projeto' }),
       h('ol', { class: 'roadmap' },
         h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
         h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e maiores aumentos de valor por termo aditivo, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
-        li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. (Iniciada: valores empenhados, liquidados e pagos de cada contrato, via SOF.)'),
+        li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. (Em validação: o cruzamento de cada contrato com empenhos, liquidações e pagamentos do SOF. Nenhum indicador investigativo será publicado antes que a validação de privacidade e de identidade contratual seja concluída.)'),
         li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
       h('h2', { text: 'Como receber alertas' }),
       h('ul', null,
