@@ -495,6 +495,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "periodo": period,
         "orgaos": org_names,
         "total": len(records),
+        "avisos": errors,
         "registros": records,
     }
     per_org = {}
@@ -648,8 +649,8 @@ def main(argv=None, api: Api | None = None) -> int:
             if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
                 fresh[r["id"]] = r
     if not fresh and failed and len({w["cnpj"] for w in failed}) >= len(orgs):
-        log("Todas as consultas falharam; base existente mantida sem alterações.")
-        return 1
+        # PNCP outage: keep the base untouched, queue the windows and tell the site visitors.
+        log("Nenhuma consulta funcionou (PNCP provavelmente fora do ar); base mantida e janelas pendentes registradas.")
     if api.unavailable:
         errors.append("PNCP instável: coleta interrompida; o restante fica para a próxima execução")
         api.consecutive_failures = 0  # give the detail step a fresh chance

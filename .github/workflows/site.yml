@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 9 * * *"   # todos os dias às 06:17 (horário de Brasília)
+    - cron: "17 13 * * *"  # 10:17 (horário de Brasília); a madrugada coincide com manutenção do PNCP
+    - cron: "17 21 * * *"  # 18:17 (horário de Brasília)
   workflow_dispatch:
     inputs:
       inicio:
@@ -14,7 +15,7 @@ on:
       max_detalhes:
         description: "Máximo de contratos com aditivos/documentos buscados nesta execução"
         required: false
-        default: "800"
+        default: "1500"
 
 permissions:
   contents: write
@@ -51,7 +52,7 @@ jobs:
       - name: Coletar contratos no PNCP
         env:
           INICIO: ${{ github.event.inputs.inicio }}
-          MAX_DETALHES: ${{ github.event.inputs.max_detalhes || '800' }}
+          MAX_DETALHES: ${{ github.event.inputs.max_detalhes || '1500' }}
           FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           # Stop and save after 200 min so a slow or unstable PNCP never loses the whole run (job limit: 300 min).

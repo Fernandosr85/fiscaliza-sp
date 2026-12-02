@@ -33,12 +33,13 @@ O cidadão pesquisa por número do contrato, CNPJ ou nome da empresa, finalidade
 
 ```
 PNCP (API oficial) ──► coletor/collect.py ──► data/*.json, *.csv, *.xml ──► site estático (GitHub Pages)
-         ▲                 (GitHub Actions, todo dia às 06:17)
+         ▲                 (GitHub Actions, duas vezes por dia: 10:17 e 18:17)
 ```
 
 - **Fonte:** [Portal Nacional de Contratações Públicas](https://pncp.gov.br), onde os órgãos publicam seus contratos por exigência da Lei 14.133/2021. Sem chave de API.
 - **Órgãos:** a lista fica em [`coletor/orgaos.json`](coletor/orgaos.json). Secretarias e fundos municipais têm CNPJs próprios, então o coletor também varre diariamente as publicações nacionais e adiciona automaticamente qualquer órgão do **Executivo municipal de São Paulo** (esfera municipal, poder Executivo, IBGE 3550308) que ainda não esteja na lista.
-- **Atualização incremental:** a cada dia, o coletor reconsulta os últimos 45 dias de publicações, mescla com a base existente pelo identificador PNCP e busca aditivos, documentos e a modalidade da licitação de contratos novos ou alterados (até 800 por execução; o restante fica para os dias seguintes).
+- **Atualização incremental:** duas vezes por dia, o coletor reconsulta os últimos 45 dias de publicações, mescla com a base existente pelo identificador PNCP e busca aditivos, documentos e a modalidade da licitação de contratos novos ou alterados (até 1.500 por execução; o restante fica para as execuções seguintes).
+- **Resistente a instabilidade:** cada execução para após 200 minutos, salva o que coletou e registra as janelas pendentes; se o PNCP estiver fora do ar, a base é mantida e o site avisa que a atualização ficou incompleta.
 - **Na primeira execução** (base ainda de amostra), o coletor faz a carga completa desde 2021.
 - **Site:** HTML, CSS e JavaScript puros, sem dependências, sem rastreadores e sem custos.
 
@@ -47,7 +48,7 @@ PNCP (API oficial) ──► coletor/collect.py ──► data/*.json, *.csv, *.
 1. Envie este repositório para o GitHub (já feito, se você está lendo isto lá).
 2. Em **Settings → Pages → Build and deployment → Source**, escolha **GitHub Actions**.
 3. Em **Actions → Coletar dados e publicar site → Run workflow**, rode manualmente uma vez. A primeira coleta completa pode levar de 30 a 90 minutos.
-4. O site fica em `https://<seu-usuário>.github.io/fiscaliza-sp/`. Depois disso, ele se atualiza sozinho todos os dias.
+4. O site fica em `https://<seu-usuário>.github.io/fiscaliza-sp/`. Depois disso, ele se atualiza sozinho duas vezes por dia.
 
 Se o push dos dados falhar por permissão, vá em **Settings → Actions → General → Workflow permissions** e marque **Read and write permissions**.
 

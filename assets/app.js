@@ -116,8 +116,10 @@
       ['saude', 'hospital', 'hospitalar', 'ubs', 'medicamento', 'medicamentos', 'assistencia medica', 'ambulatorial', 'unidade basica']],
     [['iluminacao', 'iluminacao publica', 'luz', 'poste', 'postes', 'lampada', 'lampadas'],
       ['iluminacao', 'iluminacao publica', 'luminaria', 'luminarias', 'led', 'ilume', 'poste', 'postes']],
-    [['emergencia', 'emergencial', 'emergenciais', 'contratos emergenciais', 'sem licitacao', 'compra sem licitacao', 'dispensa', 'inexigibilidade'],
-      ['emergencial', 'emergencia', 'dispensa', 'inexigibilidade', 'inexigivel']],
+    [['emergencia', 'emergencial', 'emergenciais', 'contratos emergenciais', 'contratacao emergencial'],
+      ['emergencial', 'emergencia', 'emergenciais', 'carater emergencial']],
+    [['sem licitacao', 'compra sem licitacao', 'contratacao direta', 'dispensa', 'inexigibilidade'],
+      ['dispensa', 'inexigibilidade', 'inexigivel', 'contratacao direta']],
     [['consultoria', 'consultorias', 'assessoria'], ['consultoria', 'assessoria', 'consultor']],
     [['aluguel', 'locacao', 'locacao de imoveis', 'imovel', 'imoveis'],
       ['locacao de imovel', 'locacao de imoveis', 'aluguel', 'imovel', 'imoveis']],
@@ -135,7 +137,7 @@
   const SUGGESTIONS = [
     ['Recapeamento asfáltico', 'asfalto'], ['Drenagem e enchentes', 'enchentes'], ['Merenda escolar', 'merenda escolar'],
     ['Limpeza urbana', 'limpeza urbana'], ['Iluminação pública', 'iluminação pública'], ['Contratos emergenciais', 'emergencial'],
-    ['Consultorias', 'consultoria'], ['Locação de imóveis', 'locação de imóveis'], ['Publicidade', 'publicidade'], ['Saúde', 'saúde'],
+    ['Sem licitação', 'sem licitação'], ['Consultorias', 'consultoria'], ['Locação de imóveis', 'locação de imóveis'], ['Publicidade', 'publicidade'], ['Saúde', 'saúde'],
   ];
   const MODES = [['all', 'Tudo'], ['numero', 'Número do contrato'], ['fornecedor', 'CNPJ ou empresa'],
     ['objeto', 'Objeto, motivo ou finalidade'], ['local', 'Órgão, subprefeitura ou local']];
@@ -265,6 +267,11 @@
         `${DB.total} contratos reais do PNCP, consultados em ${dateBR(DB.periodo?.fim)}. A coleta automática diária substitui esta amostra pela base completa dos órgãos municipais monitorados.`);
     }
     const when = DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+    const outage = (DB.avisos || []).some(a => /PNCP/.test(a));
+    if (outage) {
+      return h('div', { class: 'notice' }, h('b', { text: 'Atualização incompleta. ' }),
+        `Na última tentativa (${when}), o PNCP não respondeu a todas as consultas. A base tem ${DB.total.toLocaleString('pt-BR')} contratos e as publicações mais recentes podem ainda não aparecer; a próxima coleta tenta de novo automaticamente.`);
+    }
     return h('div', { class: 'notice info' },
       `Base atualizada em ${when}: ${DB.total.toLocaleString('pt-BR')} contratos de ${Object.keys(DB.orgaos || {}).length} órgãos municipais, publicados no PNCP desde ${dateBR(DB.periodo?.inicio)}. `,
       'Contratos que a Prefeitura não publicou no PNCP não aparecem aqui. ', h('a', { href: '#/sobre', text: 'Entenda a cobertura' }));

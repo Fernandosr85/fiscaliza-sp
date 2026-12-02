@@ -180,6 +180,24 @@ class CollectionTests(unittest.TestCase):
             self.assertEqual(data["total"], 2)                    # old record kept + one new one saved
             self.assertTrue(meta["janelas_pendentes"])            # the rest is queued, not lost
 
+    def test_full_outage_keeps_base_and_exits_cleanly(self):
+        detailed = collect.build_from_sample(SAMPLE)[0]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            collect.write_outputs(out, [detailed], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                  collect.DEFAULT_SITE_URL, [])
+
+            def down(url, p):
+                raise RuntimeError("HTTP Error 503")
+
+            api = FakeApi([("https://pncp.gov.br", down)])
+            self.assertEqual(collect.main(["--saida", d, "--fim", "2026-11-30"], api=api), 0)
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["total"], 1)
+            self.assertEqual(len(data["registros"][0]["termos"]), 2)
+            self.assertTrue(any("PNCP" in a for a in data["avisos"]))
+            self.assertLessEqual(len(api.calls), 12)
+
     def test_api_retries_then_raises(self):
         import urllib.error
         calls = []
