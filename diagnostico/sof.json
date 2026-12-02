@@ -1,0 +1,507 @@
+{
+  "executado_em": "2026-12-02T12:40:22+00:00",
+  "base": "https://gateway.apilib.prefeitura.sp.gov.br/sf/sof/v4",
+  "token": {
+    "metodo": "client_credentials",
+    "status": 200,
+    "expira_em_s": 3319
+  },
+  "contratos": [
+    {
+      "pncp_id": "49269244000163-2-001181/2026",
+      "processo": "6025.2026/0023812-3",
+      "cnpj": "22158444000192",
+      "valor_global_pncp": 114713.95,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6025.2026/0023812-3",
+            "numCpfCnpj": "22158444000192"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6025.2026/0023812-3"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6025202600238123",
+            "numCpfCnpj": "22158444000192"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 2,
+          "primeiro": {
+            "txtDescricaoModalidade": "Inexigibilidade",
+            "codEmpresa": "01",
+            "codTipoContratacao": "2",
+            "valReajustes": 0.0,
+            "codProcesso": "6025202600238123",
+            "codModalidade": 7,
+            "valAditamentos": 0.0,
+            "codContrato": 34901,
+            "valLiquidado": 0.0,
+            "codOrgao": "25",
+            "valPago": 0.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 0.0,
+            "valTotalEmpenhado": 114713.95,
+            "anoContrato": 2026,
+            "txtDescricaoOrgao": "Secretaria Municipal de Cultura",
+            "valAnuladoEmpenho": 114713.95,
+            "valPrincipal": 114713.95,
+            "txtTipoContratacao": "Termo de Contrato - Serviços",
+            "txtObjetoContrato": "11/12/2026 a 13/12/2026 - SMC/CCULT - Espetáculo de dança - BRACE",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    },
+    {
+      "pncp_id": "45000431000196-2-000027/2026",
+      "processo": "6076.2026/0000420-1",
+      "cnpj": "62002886000160",
+      "valor_global_pncp": 39991855.84,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6076.2026/0000420-1",
+            "numCpfCnpj": "62002886000160"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6076.2026/0000420-1"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6076202600004201",
+            "numCpfCnpj": "62002886000160"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 1,
+          "primeiro": {
+            "txtDescricaoModalidade": "Inexigibilidade",
+            "codEmpresa": "01",
+            "codTipoContratacao": "2",
+            "valReajustes": 0.0,
+            "codProcesso": "6076202600004201",
+            "codModalidade": 7,
+            "datVigencia": "17/09/2026 00:00:00",
+            "datAssinaturaContrato": "19/06/2026 00:00:00",
+            "valAditamentos": 0.0,
+            "codContrato": 18958,
+            "valLiquidado": 36000000.0,
+            "codOrgao": "74",
+            "valPago": 36000000.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 39991855.84,
+            "valTotalEmpenhado": 39991855.84,
+            "anoContrato": 2026,
+            "numOriginalContrato": "015/2026-SMTUR",
+            "txtDescricaoOrgao": "Secretaria Municipal de Turismo",
+            "valAnuladoEmpenho": 0.0,
+            "datPublicacaoContrato": "24/06/2026 00:00:00",
+            "valPrincipal": 39991855.84,
+            "txtTipoContratacao": "Termo de Contrato - Serviços",
+            "txtObjetoContrato": "Termo de Contrato 015/2026 - SMTUR - Contratação de empresa visando à prestação de serviços de concepção, organização, produção e execução de eventos com viabilização de infraestrutura e fornecimento de apoio logístico.",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    },
+    {
+      "pncp_id": "05563306000170-2-000029/2026",
+      "processo": "6033.2026/0003233-2",
+      "cnpj": "52824629000150",
+      "valor_global_pncp": 416892.61,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6033.2026/0003233-2",
+            "numCpfCnpj": "52824629000150"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6033.2026/0003233-2"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6033202600032332",
+            "numCpfCnpj": "52824629000150"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 1,
+          "primeiro": {
+            "txtDescricaoModalidade": "Concorrência",
+            "codEmpresa": "01",
+            "codTipoContratacao": "30",
+            "valReajustes": 0.0,
+            "codProcesso": "6033202600032332",
+            "codModalidade": 4,
+            "valAditamentos": 0.0,
+            "codContrato": 35792,
+            "valLiquidado": 0.0,
+            "codOrgao": "44",
+            "valPago": 0.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 416892.61,
+            "valTotalEmpenhado": 416892.61,
+            "anoContrato": 2026,
+            "txtDescricaoOrgao": "Subprefeitura Casa Verde/Limão/Cachoeirinha ",
+            "valAnuladoEmpenho": 0.0,
+            "valPrincipal": 416892.61,
+            "txtTipoContratacao": "Nota de Empenho para Fornecimento de Serviços",
+            "txtObjetoContrato": "CONTRATAÇÃO DE EMPRESA ESPECIALIZADA PARA REVITALIZAÇÃO DE ÁREA PÚBLICA – CDC NOVA UNIÃO - LOCALIZADA NA RUA BENIGNO Nº 155, CEP 02754-040, VILA MARIA LUISA, SÃO PAULO - SP, CONFORME ESPECIFICAÇÕES CONTIDAS NO ANEXO I – TERMO DE REFERÊNCIA, DESTE EDITAL.",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    },
+    {
+      "pncp_id": "46392114000125-2-001236/2026",
+      "processo": "6016.2026/0132836-4",
+      "cnpj": "03513055000193",
+      "valor_global_pncp": 2814.0,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6016.2026/0132836-4",
+            "numCpfCnpj": "03513055000193"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6016.2026/0132836-4"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6016202601328364",
+            "numCpfCnpj": "03513055000193"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 1,
+          "primeiro": {
+            "txtDescricaoModalidade": "Dispensa de Licitação",
+            "codEmpresa": "01",
+            "codTipoContratacao": "5",
+            "valReajustes": 0.0,
+            "codProcesso": "6016202601328364",
+            "codModalidade": 6,
+            "datVigencia": "18/12/2026 00:00:00",
+            "datAssinaturaContrato": "23/11/2026 00:00:00",
+            "valAditamentos": 0.0,
+            "codContrato": 35533,
+            "valLiquidado": 0.0,
+            "codOrgao": "16",
+            "valPago": 0.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 2814.0,
+            "valTotalEmpenhado": 2814.0,
+            "anoContrato": 2026,
+            "txtDescricaoOrgao": "Secretaria Municipal de Educação",
+            "valAnuladoEmpenho": 0.0,
+            "datPublicacaoContrato": "24/11/2026 00:00:00",
+            "valPrincipal": 2814.0,
+            "txtTipoContratacao": "Nota de Empenho Fornecimento de Bens de Consumo e/ou Permanente",
+            "txtObjetoContrato": "SP/SM E SP/SB - AQUISIÇÃO DE CAMISETAS PARA RECREIO NAS FÉRIAS. JAN/2027",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    },
+    {
+      "pncp_id": "49269236000117-2-000081/2026",
+      "processo": "6012.2026/0009083-4",
+      "cnpj": "58558106000195",
+      "valor_global_pncp": 7800.0,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6012.2026/0009083-4",
+            "numCpfCnpj": "58558106000195"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6012.2026/0009083-4"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6012202600090834",
+            "numCpfCnpj": "58558106000195"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 1,
+          "primeiro": {
+            "txtDescricaoModalidade": "Dispensa de Licitação",
+            "codEmpresa": "01",
+            "codTipoContratacao": "2",
+            "valReajustes": 0.0,
+            "codProcesso": "6012202600090834",
+            "codModalidade": 6,
+            "valAditamentos": 0.0,
+            "codContrato": 33553,
+            "valLiquidado": 0.0,
+            "codOrgao": "12",
+            "valPago": 0.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 1300.0,
+            "valTotalEmpenhado": 1300.0,
+            "anoContrato": 2026,
+            "txtDescricaoOrgao": "Secretaria Municipal das Subprefeituras",
+            "valAnuladoEmpenho": 0.0,
+            "valPrincipal": 7800.0,
+            "txtTipoContratacao": "Termo de Contrato - Serviços",
+            "txtObjetoContrato": "Serviços gráficos de confecção de cartões de visita, sob demanda, para atender às diversas unidades desta Secretaria Municipal das Subprefeituras (SMSUB).",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    },
+    {
+      "pncp_id": "13864377000130-2-001276/2026",
+      "processo": "6018.2025/0128497-8",
+      "cnpj": "73856593000166",
+      "valor_global_pncp": 6210.0,
+      "tentativas": [
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6018.2025/0128497-8",
+            "numCpfCnpj": "73856593000166"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6018.2025/0128497-8"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 0
+        },
+        {
+          "params": {
+            "anoContrato": "2026",
+            "numProcesso": "6018202501284978",
+            "numCpfCnpj": "73856593000166"
+          },
+          "status": 200,
+          "retorno": null,
+          "n": 1,
+          "primeiro": {
+            "txtDescricaoModalidade": "Pregão",
+            "codEmpresa": "01",
+            "codTipoContratacao": "5",
+            "valReajustes": 0.0,
+            "codProcesso": "6018202501284978",
+            "codModalidade": 12,
+            "datVigencia": "28/06/2025 00:00:00",
+            "valAditamentos": 0.0,
+            "codContrato": 3341,
+            "valLiquidado": 6210.0,
+            "codOrgao": "84",
+            "valPago": 6210.0,
+            "valAnulacao": 0.0,
+            "valEmpenhadoLiquido": 6210.0,
+            "valTotalEmpenhado": 6210.0,
+            "anoContrato": 2026,
+            "txtDescricaoOrgao": "Fundo Municipal de Saúde",
+            "valAnuladoEmpenho": 0.0,
+            "valPrincipal": 6210.0,
+            "txtTipoContratacao": "Nota de Empenho Fornecimento de Bens de Consumo e/ou Permanente",
+            "txtObjetoContrato": "SMS - HOSPITAIS - PREDNISOLONA FOSFATO SODICO 4,02 MG/ML (EQUIVALENTE A 3 MG/ML DE PREDNISOLONA) SOLUCAO ORAL FRASCO 60 ML",
+            "modifiedMode": 5,
+            "usuarioOperacao": ""
+          }
+        }
+      ],
+      "encontrado": true
+    }
+  ],
+  "empenhos": {
+    "status": 200,
+    "n": 2,
+    "campos": [
+      "anexos",
+      "anoContrato",
+      "anoEmpenho",
+      "codCategoria",
+      "codDestinacaoRecurso",
+      "codElemento",
+      "codEmpenho",
+      "codEmpresa",
+      "codExeFonte",
+      "codFonteRecurso",
+      "codFuncao",
+      "codGrupo",
+      "codItemDespesa",
+      "codModalidade",
+      "codOrgao",
+      "codProcesso",
+      "codPrograma",
+      "codProjetoAtividade",
+      "codReferencia",
+      "codSubElemento",
+      "codSubFuncao",
+      "codUnidade",
+      "codVinculacaoRecurso",
+      "datEmpenho",
+      "mesEmpenho",
+      "nomEmpresa",
+      "numContrato",
+      "numCpfCnpj",
+      "numReserva",
+      "numeroOriginalContrato",
+      "txDescricaoCategoriaEconomica",
+      "txDescricaoElemento",
+      "txDescricaoFonteRecurso",
+      "txDescricaoFuncao",
+      "txDescricaoGrupoDespesa",
+      "txDescricaoItemDespesa",
+      "txDescricaoModalidade",
+      "txDescricaoOrgao",
+      "txDescricaoPrograma",
+      "txDescricaoProjetoAtividade",
+      "txDescricaoSubElementoDespesa",
+      "txDescricaoSubFuncao",
+      "txDescricaoUnidade",
+      "txtRazaoSocial",
+      "valAnuladoEmpenho",
+      "valEmpenhadoLiquido",
+      "valLiquidado",
+      "valPagoExercicio",
+      "valPagoRestos",
+      "valTotalEmpenhado"
+    ],
+    "primeiro": {
+      "codEmpresa": "01",
+      "nomEmpresa": "PREFEITURA DO MUNICÍPIO DE SÃO PAULO",
+      "numReserva": 81780,
+      "codEmpenho": 117873,
+      "anoEmpenho": 2026,
+      "mesEmpenho": 11,
+      "datEmpenho": "12/11/2026 00:00:00",
+      "codProcesso": "6025202600238123",
+      "numCpfCnpj": "22158444000192",
+      "txtRazaoSocial": "AZAYAH PRODUCOES CULTURAIS LTDA",
+      "numContrato": 34901,
+      "anoContrato": 2026,
+      "codOrgao": "25",
+      "txDescricaoOrgao": "Secretaria Municipal de Cultura",
+      "codUnidade": "10",
+      "txDescricaoUnidade": "Gabinete do Secretário",
+      "codFuncao": "13",
+      "txDescricaoFuncao": "Cultura",
+      "codSubFuncao": "392",
+      "txDescricaoSubFuncao": "Difusão Cultural",
+      "codPrograma": "4032",
+      "txDescricaoPrograma": "Promoção da Cultura e da Economia Criativa",
+      "codProjetoAtividade": "6391",
+      "txDescricaoProjetoAtividade": "Programação de Atividades Culturais de Centros Culturais e Teatros",
+      "codCategoria": "3",
+      "txDescricaoCategoriaEconomica": "Despesas Correntes",
+      "codGrupo": "3",
+      "txDescricaoGrupoDespesa": "Outras Despesas Correntes",
+      "codModalidade": "90",
+      "txDescricaoModalidade": "Aplicações Diretas",
+      "codElemento": "39",
+      "txDescricaoElemento": "Exposições, Congressos, Conferências e Outros Eventos",
+      "codFonteRecurso": "00.1.500.9001",
+      "txDescricaoFonteRecurso": "Recursos não vinculados de Impostos",
+      "codItemDespesa": "0",
+      "txDescricaoItemDespesa": "Eventos Esportivos Culturais e Artísticos",
+      "codSubElemento": "2",
+      "txDescricaoSubElementoDespesa": "Outros Serviços de Terceiros - Pessoa Jurídica",
+      "valTotalEmpenhado": 114713.95,
+      "valAnuladoEmpenho": 114713.95,
+      "valEmpenhadoLiquido": 0.0,
+      "valLiquidado": 0.0,
+      "valPagoExercicio": 0.0,
+      "valPagoRestos": 0.0,
+      "anexos": [
+        {
+          "siglaUnidadeMedida": "un",
+          "descricaoAnexo": "11/12/2026 a 13/12/2026 - SMC/CCULT - Espetáculo de dança - BRACE \n",
+          "qtdeAnexo": 1,
+          "valorUnitarioAnexo": 114713.95
+        }
+      ],
+      "codReferencia": "",
+      "codDestinacaoRecurso": "",
+      "codVinculacaoRecurso": "",
+      "codExeFonte": "",
+      "numeroOriginalContrato": ""
+    }
+  },
+  "conclusao": "6 de 6 contratos do PNCP encontrados no SOF."
+}
