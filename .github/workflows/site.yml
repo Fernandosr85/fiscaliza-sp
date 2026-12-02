@@ -49,6 +49,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Guardar a base anterior (para os alertas)
+        run: cp data/contratos.json /tmp/antes.json
       - name: Coletar contratos no PNCP
         env:
           INICIO: ${{ github.event.inputs.inicio }}
@@ -70,6 +72,13 @@ jobs:
             git commit -m "Atualiza dados do PNCP ($(TZ=America/Sao_Paulo date +%F))"
             git push
           fi
+      - name: Enviar novidades ao Telegram (opcional)
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: python coletor/notify.py --antes /tmp/antes.json --depois data/contratos.json
 
   publicar:
     needs: [testes, coletar]

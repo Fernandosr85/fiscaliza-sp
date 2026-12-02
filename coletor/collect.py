@@ -443,35 +443,74 @@ def to_csv(records) -> str:
     return "﻿" + buf.getvalue()
 
 
-def to_rss(records, site_url: str, generated: dt.datetime, limit: int = 50) -> str:
-    def brl(v):
-        if v is None:
-            return "valor não informado"
-        return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+def brl(v) -> str:
+    if v is None:
+        return "valor não informado"
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-    items = []
-    for r in records[:limit]:
-        link = site_url + "#/contrato/" + urllib.parse.quote(r["id"], safe="")
-        title = f"{r.get('fornecedor') or 'Fornecedor não informado'} · {brl(r.get('valor_global'))}"
-        desc = f"{r.get('orgao', '')}: {r.get('objeto', '')}"
-        pub = r.get("publicacao")
-        pub_rfc = (dt.datetime.fromisoformat(pub).replace(tzinfo=TZ_SP).strftime("%a, %d %b %Y 00:00:00 -0300")
-                   if pub else "")
-        items.append(
+
+def _rfc822(day_iso: str) -> str:
+    if not day_iso:
+        return ""
+    return dt.datetime.fromisoformat(day_iso).replace(tzinfo=TZ_SP).strftime("%a, %d %b %Y 00:00:00 -0300")
+
+
+def rss_feed(title: str, description: str, items: list, site_url: str, generated: dt.datetime) -> str:
+    """items: dicts with title, link, guid, description, date (YYYY-MM-DD)."""
+    body = []
+    for it in items:
+        pub = _rfc822(it.get("date", ""))
+        body.append(
             "<item>"
-            f"<title>{xml_escape(title)}</title>"
-            f"<link>{xml_escape(link)}</link>"
-            f"<guid isPermaLink=\"false\">{xml_escape(r['id'])}</guid>"
-            f"<description>{xml_escape(desc[:600])}</description>"
-            + (f"<pubDate>{pub_rfc}</pubDate>" if pub_rfc else "")
+            f"<title>{xml_escape(it['title'])}</title>"
+            f"<link>{xml_escape(it['link'])}</link>"
+            f"<guid isPermaLink=\"false\">{xml_escape(it['guid'])}</guid>"
+            f"<description>{xml_escape(it['description'][:600])}</description>"
+            + (f"<pubDate>{pub}</pubDate>" if pub else "")
             + "</item>")
     return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel>"
-            "<title>Fiscaliza SP · novos contratos publicados</title>"
+            f"<title>{xml_escape(title)}</title>"
             f"<link>{xml_escape(site_url)}</link>"
-            "<description>Contratos da Prefeitura de São Paulo publicados no PNCP. Projeto independente e apartidário.</description>"
+            f"<description>{xml_escape(description)}</description>"
             "<language>pt-BR</language>"
             f"<lastBuildDate>{generated.strftime('%a, %d %b %Y %H:%M:%S +0000')}</lastBuildDate>"
-            + "".join(items) + "</channel></rss>\n")
+            + "".join(body) + "</channel></rss>\n")
+
+
+def contract_link(site_url: str, ident: str) -> str:
+    return site_url + "#/contrato/" + urllib.parse.quote(ident, safe="")
+
+
+def contract_items(records, site_url: str, limit: int = 50) -> list:
+    return [dict(title=f"{r.get('fornecedor') or 'Fornecedor não informado'} · {brl(r.get('valor_global'))}",
+                 link=contract_link(site_url, r["id"]), guid=r["id"],
+                 description=f"{r.get('orgao', '')}: {r.get('objeto', '')}", date=r.get("publicacao", ""))
+            for r in records[:limit]]
+
+
+def recent_amendments(records, limit: int = 50) -> list:
+    """(contract, amendment) pairs ordered by the amendment's publication/signature date."""
+    pairs = [(r, t) for r in records for t in r.get("termos") or []]
+    pairs.sort(key=lambda p: (p[1].get("publicacao") or p[1].get("assinatura") or ""), reverse=True)
+    return pairs[:limit]
+
+
+def amendment_items(records, site_url: str, limit: int = 50) -> list:
+    items = []
+    for r, t in recent_amendments(records, limit):
+        value = f" · valor global {brl(t.get('valor_global'))}" if t.get("valor_global") is not None else ""
+        items.append(dict(
+            title=f"{t.get('tipo', 'Termo')} {t.get('numero', '')} · {r.get('fornecedor') or 'Fornecedor não informado'}".strip(),
+            link=contract_link(site_url, r["id"]), guid=f"{r['id']}#{t.get('numero', '')}",
+            description=f"{r.get('orgao', '')}: {t.get('objeto') or r.get('objeto', '')}{value}",
+            date=t.get("publicacao") or t.get("assinatura", "")))
+    return items
+
+
+def to_rss(records, site_url: str, generated: dt.datetime, limit: int = 50) -> str:
+    return rss_feed("Fiscaliza SP · novos contratos publicados",
+                    "Contratos da Prefeitura de São Paulo publicados no PNCP. Projeto independente e apartidário.",
+                    contract_items(records, site_url, limit), site_url, generated)
 
 
 def write_atomic(path: Path, content: str):
@@ -518,6 +557,17 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
     write_atomic(out_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
     write_atomic(out_dir / "contratos.csv", to_csv(records))
     write_atomic(out_dir / "novos.xml", to_rss(records, site_url, generated))
+    write_atomic(out_dir / "aditivos.xml", rss_feed(
+        "Fiscaliza SP · termos aditivos e apostilamentos recentes",
+        "Alterações publicadas no PNCP em contratos da Prefeitura de São Paulo: prazo, valor, fornecedor e reajuste.",
+        amendment_items(records, site_url), site_url, generated))
+    by_org = {}
+    for r in records:
+        by_org.setdefault(r["orgao_cnpj"], []).append(r)
+    for cnpj, rows in by_org.items():
+        write_atomic(out_dir / "rss" / f"{cnpj}.xml", rss_feed(
+            f"Fiscaliza SP · {org_names.get(cnpj) or rows[0].get('orgao', cnpj)}",
+            "Novos contratos deste órgão publicados no PNCP.", contract_items(rows, site_url), site_url, generated))
     return meta
 
 

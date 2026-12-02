@@ -193,6 +193,7 @@ footer p { margin: 4px 0; }
   .top .wrap { padding: 12px 14px; }
   .nav a { padding: 6px 6px; font-size: 13.5px; white-space: nowrap; }
   .nav a[data-nav="dados"] { display: none; }
+  .monitor-filters { grid-template-columns: 1fr 1fr; }
   .brand small { display: none; }
   .qrow { flex-direction: column; }
   .btn.primary { width: 100%; }
@@ -204,3 +205,8 @@ footer p { margin: 4px 0; }
 @media (prefers-reduced-motion: no-preference) { .result, .btn { transition: border-color .15s; } }
 @media print { .top, .hero .search, .share, footer, .toolbar .actions, #more { display: none; } body { background: #fff; } }
 .boot { margin-top: 20px; }
+.monitor-filters { grid-template-columns: repeat(2, minmax(0, 260px)); margin: 6px 0 4px; }
+.value-inline { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+.list li .top-line a { font-weight: 650; }
+.section .btn.small { margin-top: 4px; }
+[tabindex="-1"]:focus { outline: none; }

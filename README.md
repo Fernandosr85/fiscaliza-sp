@@ -23,7 +23,9 @@ O cidadão pesquisa por número do contrato, CNPJ ou nome da empresa, finalidade
 | Compartilhar pelo WhatsApp e copiar link | ✅ |
 | Acompanhar empresas (no próprio navegador) | ✅ |
 | Exportação CSV dos resultados e da base completa | ✅ |
-| RSS com novos contratos | ✅ |
+| Página **Novidades**: novos contratos, termos aditivos, contratos a vencer e aditivos acima de 25% | ✅ |
+| RSS geral, de termos aditivos e por órgão | ✅ |
+| Alertas automáticos em canal do Telegram (opcional) | ✅ |
 | Coleta automática diária no PNCP (GitHub Actions) | ✅ |
 | Descoberta automática de novos órgãos municipais | ✅ |
 | Valor pago, empenhos, fiscal, ordens de serviço | ⏳ próxima etapa |
@@ -64,6 +66,17 @@ python -m unittest discover -s coletor -v        # testes
 
 Python 3.10+, apenas biblioteca padrão. Abrir o `index.html` direto do disco não funciona porque o navegador bloqueia a leitura dos dados; use o servidor local.
 
+## Alertas no Telegram (opcional)
+
+A cada coleta, o workflow pode publicar num canal do Telegram os contratos e termos aditivos novos (até 15 mensagens por execução; o restante vira um resumo com link para a página Novidades).
+
+1. No Telegram, fale com **@BotFather**, envie `/newbot` e guarde o token.
+2. Crie um canal (por exemplo, "Fiscaliza SP") e adicione o robô como **administrador** com permissão para publicar.
+3. Descubra o identificador do canal: para canal público, use `@nome_do_canal`.
+4. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, crie `TELEGRAM_BOT_TOKEN` (o token) e `TELEGRAM_CHAT_ID` (o identificador do canal).
+
+Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `python coletor/notify.py --antes antigo.json --depois data/contratos.json --simular`.
+
 ## Dados abertos
 
 | Arquivo | Conteúdo |
@@ -71,12 +84,15 @@ Python 3.10+, apenas biblioteca padrão. Abrir o `index.html` direto do disco n�
 | [`data/contratos.json`](data/contratos.json) | Base completa, com aditivos e documentos |
 | [`data/contratos.csv`](data/contratos.csv) | Planilha (separador `;`, UTF-8 com BOM) |
 | [`data/novos.xml`](data/novos.xml) | RSS dos 50 contratos publicados mais recentemente |
+| [`data/aditivos.xml`](data/aditivos.xml) | RSS dos 50 termos aditivos e apostilamentos mais recentes |
+| `data/rss/<CNPJ>.xml` | RSS de cada órgão |
 | [`data/meta.json`](data/meta.json) | Resumo da última coleta, pendências e avisos |
 
 ## Limitações (leia antes de divulgar conclusões)
 
 - **Valor contratado não é valor pago.** Pagamentos e empenhos estão na execução orçamentária municipal, que ainda não foi integrada.
 - **Ausência não é prova.** Contratos não publicados no PNCP, anteriores à obrigação de publicação ou de órgãos não monitorados não aparecem.
+- **Aumento de valor** só é calculado a partir de termos aditivos publicados, comparando com o valor global original. O campo "valor inicial" do PNCP muitas vezes corresponde a uma parcela ou período, não ao total, e por isso não é usado para medir aumentos.
 - **Vigência** é calculada pelas datas publicadas (incluindo prorrogações por termo aditivo). Rescisões e suspensões só aparecem se publicadas.
 - **Busca por local** usa o texto do contrato e o nome do órgão/unidade. Não há geolocalização.
 - **Busca por finalidade** usa um vocabulário público de termos relacionados (em `assets/app.js`, `GROUPS`). Não interpreta a justificativa jurídica.
@@ -86,7 +102,7 @@ Python 3.10+, apenas biblioteca padrão. Abrir o `index.html` direto do disco n�
 ## Próximas etapas
 
 1. **Buscador:** pesquisa pública de contratos, empresas e finalidades. *(em funcionamento)*
-2. **Monitor:** novos contratos, renovações e aditamentos, com alertas. *(RSS e acompanhamento de empresas já disponíveis)*
+2. **Monitor:** novos contratos, aditamentos, contratos a vencer e aumentos acima de 25%, com RSS e Telegram. *(em funcionamento)*
 3. **Investigação:** cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local.
 4. **Inteligência artificial:** assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.
 

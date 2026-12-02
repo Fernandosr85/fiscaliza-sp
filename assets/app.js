@@ -170,6 +170,14 @@
     for (const t of r.termos || []) if (typeof t.valor_global === 'number') v = t.valor_global;
     return v;
   }
+  // PNCP's valorInicial is often one period/installment while valorGlobal is the whole term, so the
+  // baseline for "growth" is the original valorGlobal, and growth only exists when an amendment says so.
+  const baseValue = r => typeof r.valor_global === 'number' ? r.valor_global : r.valor_inicial;
+  const amendedValue = r => { let v = null; for (const t of r.termos || []) if (typeof t.valor_global === 'number') v = t.valor_global; return v; };
+  function growth(r) {
+    const b = baseValue(r), a = amendedValue(r);
+    return typeof b === 'number' && b > 0 && typeof a === 'number' ? (a - b) / b : null;
+  }
   function prepare(data) {
     for (const r of data.registros) {
       const termos = r.termos || [];
@@ -246,7 +254,7 @@
     const terms = [P.q, ...P.tokens, ...(item.why || []), ...(P.groups.length ? P.expanded : [])];
     const title = readable(r.objeto || 'Objeto não informado');
     const link = h('a', { href: contractHash(r.id) }, highlight(title, terms));
-    const addVal = typeof r.valor_inicial === 'number' && typeof r._v === 'number' && r._v > r.valor_inicial * 1.005;
+    const addVal = (growth(r) ?? 0) > 0.005;
     return h('article', { class: 'result' },
       h('div', { class: 'head' },
         h('div', null, badge(r), r.termos?.length ? h('span', { class: 'tag', text: r.termos.length + (r.termos.length > 1 ? ' termos' : ' termo') }) : null,
@@ -470,8 +478,9 @@
     }
     const title = readable(r.objeto || 'Objeto não informado');
     document.title = shorten(title, 70) + ' · Fiscaliza SP';
-    const atual = r._v, inicial = r.valor_inicial;
-    const pct = typeof atual === 'number' && typeof inicial === 'number' && inicial > 0 ? (atual - inicial) / inicial : null;
+    const atual = r._v, original = baseValue(r);
+    const pct = growth(r);
+    const hasAmendValue = amendedValue(r) !== null;
     const end = endOf(r);
     let progress = null;
     if (r.inicio && end) {
@@ -522,12 +531,12 @@
       h('h1', { tabindex: '-1', text: shorten(title, 220) }),
       h('p', { class: 'sub', text: `Contrato nº ${r.numero || '—'} · ${orgName(r)}${r.unidade ? ' · ' + r.unidade : ''}` }),
       h('div', { class: 'kpis' },
-        h('div', { class: 'kpi' }, h('small', { text: 'Valor inicial' }), h('strong', { text: brlShort(inicial) }), h('em', { text: brl(inicial) })),
+        h('div', { class: 'kpi' }, h('small', { text: 'Valor global original' }), h('strong', { text: brlShort(original) }), h('em', { text: brl(original) })),
         h('div', { class: 'kpi' }, h('small', { text: 'Valor atualizado' }), h('strong', { text: brlShort(atual) }),
-          h('em', { text: r.termos?.some(t => typeof t.valor_global === 'number') ? 'conforme último termo publicado' : 'valor global publicado' })),
-        h('div', { class: 'kpi' + (pct > 0.005 ? ' up' : '') }, h('small', { text: 'Variação por aditivos' }),
+          h('em', { text: hasAmendValue ? 'conforme último termo publicado' : 'sem termo que altere o valor' })),
+        h('div', { class: 'kpi' + (pct > 0.005 ? ' up' : '') }, h('small', { text: 'Variação por termos aditivos' }),
           h('strong', { text: pct === null ? '—' : (pct > 0 ? '+' : '') + (pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' }),
-          h('em', { text: pct > 0.25 ? 'acima de 25%: verifique a justificativa no processo' : 'em relação ao valor inicial' })),
+          h('em', { text: pct === null ? (r.detalhes_em ? 'nenhum termo com valor publicado' : 'aditivos ainda não verificados') : pct > 0.25 ? 'acima de 25%: veja os termos e o processo' : 'em relação ao valor global original' })),
         h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: 'Não publicado' }), h('em', { text: 'pagamentos não constam no PNCP' }))),
       progress,
       h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
@@ -542,6 +551,8 @@
           fact('Vigência', `${dateBR(r.inicio)} a ${dateBR(end)}`, end !== r.fim && r.fim ? h('small', { text: `original: até ${dateBR(r.fim)}` }) : null),
           fact('Publicação no PNCP', dateBR(r.publicacao)),
           fact('Parcelas', r.parcelas ? `${r.parcelas} × ${brl(r.valor_parcela)}` : ''),
+          typeof r.valor_inicial === 'number' && r.valor_inicial !== r.valor_global
+            ? fact('Valor inicial informado', brl(r.valor_inicial), h('small', { text: 'campo do PNCP que pode corresponder a uma parcela ou período, não ao total' })) : null,
           fact('Identificador PNCP', r.id),
           fact('Licitação / compra de origem', r.compra, r.compra_url ? ext(r.compra_url, 'Abrir edital e resultado ↗') : null))),
       h('section', { class: 'section' }, h('h2', { text: 'Objeto (texto oficial)' }), h('p', { class: 'objeto', text: r.objeto || 'Não informado' }),
@@ -564,6 +575,87 @@
 
     app.replaceChildren(h('a', { class: 'back', href: '#/', text: '← Voltar à busca', onclick: e => { if (fromSearch) { e.preventDefault(); history.back(); } } }), doc);
     doc.querySelector('h1').focus({ preventScroll: true });
+  }
+
+
+  // ------------------------------------------------------------------ monitor (novidades)
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const pctAdd = growth;
+  function miniRow(r, side, note) {
+    return h('li', null,
+      h('div', { class: 'top-line' }, h('a', { href: contractHash(r.id), text: shorten(readable(r.objeto || 'Objeto não informado'), 150) }),
+        h('span', { class: 'value-inline', text: side })),
+      h('small', { text: [r.fornecedor || 'Fornecedor não informado', orgName(r), note].filter(Boolean).join(' · ') }));
+  }
+  function pagedList(rows, render, empty, step = 10) {
+    const box = h('div');
+    let n = step;
+    const draw = () => {
+      box.replaceChildren();
+      if (!rows.length) { box.append(h('p', { class: 'meta', text: empty })); return; }
+      box.append(h('ul', { class: 'list' }, rows.slice(0, n).map(render)));
+      if (n < rows.length) box.append(h('button', { class: 'btn small', type: 'button', text: `Mostrar mais (${rows.length - n})`, onclick: () => { n += step * 2; draw(); } }));
+    };
+    draw();
+    return box;
+  }
+  function monitorView() {
+    document.title = 'Novidades · Fiscaliza SP';
+    const u = new URLSearchParams(location.hash.split('?')[1] || '');
+    const days = ['7', '30', '90'].includes(u.get('d')) ? Number(u.get('d')) : 30;
+    const org = u.get('o') || '';
+    const since = addDays(todaySP, -days), horizon = addDays(todaySP, 90);
+    const pool = DB.registros.filter(r => !org || r.orgao_cnpj === org);
+
+    const novos = pool.filter(r => (r.publicacao || '') >= since).sort((a, b) => (b.publicacao || '').localeCompare(a.publicacao || '') || (b._v ?? 0) - (a._v ?? 0));
+    const termos = [];
+    for (const r of pool) for (const t of r.termos || []) {
+      const d = t.publicacao || t.assinatura || '';
+      if (d >= since) termos.push({ r, t, d });
+    }
+    termos.sort((a, b) => b.d.localeCompare(a.d));
+    const vencendo = pool.filter(r => r._s === 'active' && endOf(r) <= horizon).sort((a, b) => endOf(a).localeCompare(endOf(b)));
+    const acima = pool.filter(r => (pctAdd(r) ?? 0) > 0.25 + 1e-6).sort((a, b) => pctAdd(b) - pctAdd(a));
+    const detailed = pool.filter(r => r.detalhes_em).length;
+    const sum = rows => rows.reduce((a, r) => a + (typeof r._v === 'number' ? r._v : 0), 0);
+
+    const counts = {};
+    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    const orgSel = h('select', { 'aria-label': 'Órgão' }, [['', 'Todos os órgãos'], ...Object.keys(counts).map(c => [c, DB.orgaos?.[c] || c]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))]
+      .map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === org) o.selected = true; return o; }));
+    const periodSel = h('select', { 'aria-label': 'Período' }, [['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']]
+      .map(([v, t]) => { const o = h('option', { value: v, text: t }); if (Number(v) === days) o.selected = true; return o; }));
+    const go = () => { const q = new URLSearchParams(); if (periodSel.value !== '30') q.set('d', periodSel.value); if (orgSel.value) q.set('o', orgSel.value); location.hash = '#/novidades' + (q.toString() ? '?' + q : ''); };
+    periodSel.addEventListener('change', go); orgSel.addEventListener('change', go);
+
+    const feedLink = org ? `data/rss/${org}.xml` : 'data/novos.xml';
+    const section = (title, intro, body) => h('section', { class: 'section' }, h('h2', { text: title }), intro ? h('p', { class: 'meta', text: intro }) : null, body);
+
+    app.replaceChildren(h('article', { class: 'doc' },
+      h('h1', { tabindex: '-1', text: 'Novidades e alertas' }),
+      h('p', { class: 'sub', text: 'O que foi publicado, alterado ou está para vencer nos contratos da Prefeitura. Atualizado automaticamente duas vezes por dia.' }),
+      h('div', { class: 'fgrid monitor-filters' }, h('label', null, 'Período', periodSel), h('label', null, 'Órgão', orgSel)),
+      h('div', { class: 'kpis' },
+        h('div', { class: 'kpi' }, h('small', { text: 'Contratos publicados' }), h('strong', { text: novos.length.toLocaleString('pt-BR') }), h('em', { text: brlShort(sum(novos)) + ' contratados' })),
+        h('div', { class: 'kpi' }, h('small', { text: 'Termos aditivos e apostilamentos' }), h('strong', { text: termos.length.toLocaleString('pt-BR') }), h('em', { text: `aditivos coletados em ${detailed.toLocaleString('pt-BR')} de ${pool.length.toLocaleString('pt-BR')} contratos` })),
+        h('div', { class: 'kpi' }, h('small', { text: 'Vencem em até 90 dias' }), h('strong', { text: vencendo.length.toLocaleString('pt-BR') }), h('em', { text: 'podem ser prorrogados ou recontratados' })),
+        h('div', { class: 'kpi' + (acima.length ? ' up' : '') }, h('small', { text: 'Aditivos acima de +25%' }), h('strong', { text: acima.length.toLocaleString('pt-BR') }), h('em', { text: 'pontos para verificar' }))),
+      h('div', { class: 'share' },
+        h('a', { class: 'btn small', href: feedLink, text: org ? 'RSS deste órgão' : 'RSS de novos contratos' }),
+        h('a', { class: 'btn small', href: 'data/aditivos.xml', text: 'RSS de termos aditivos' }),
+        h('a', { class: 'btn small', href: '#/sobre', text: 'Como receber alertas' })),
+      section(`Contratos publicados nos últimos ${days} dias`, null,
+        pagedList(novos, r => miniRow(r, brlShort(r._v), 'publicado em ' + dateBR(r.publicacao)), 'Nenhum contrato publicado no período.')),
+      section(`Termos aditivos e apostilamentos nos últimos ${days} dias`,
+        detailed < pool.length ? `A coleta de aditivos ainda está em andamento (${Math.round(100 * detailed / Math.max(1, pool.length))}% dos contratos verificados). A lista cresce a cada atualização.` : null,
+        pagedList(termos, ({ r, t, d }) => miniRow(r, typeof t.valor_global === 'number' ? brlShort(t.valor_global) : (t.tipo || 'Termo'),
+          `${t.tipo || 'Termo'} ${t.numero || ''} em ${dateBR(d)}${t.objeto ? ': ' + shorten(readable(t.objeto), 90) : ''}`), 'Nenhum termo publicado no período entre os contratos já verificados.')),
+      section('Contratos que vencem nos próximos 90 dias', 'Contratos vigentes com fim de prazo próximo. Fique atento a prorrogações, novas licitações ou contratações emergenciais para o mesmo serviço.',
+        pagedList(vencendo, r => miniRow(r, 'vence ' + dateBR(endOf(r)), brlShort(r._v)), 'Nenhum contrato vence nos próximos 90 dias.')),
+      section('Termos aditivos que elevam o valor em mais de 25%',
+        `Compara o valor global do último termo publicado com o valor global original do contrato (só contratos com aditivos já verificados: ${detailed.toLocaleString('pt-BR')}). A Lei 14.133/2021 (art. 125) limita acréscimos de quantidade a 25% do valor inicial (50% em reforma de edifício ou equipamento). Mas prorrogações de serviços contínuos, reajustes e reequilíbrios também elevam o valor e não entram nesse limite. Por isso, esta lista indica pontos para verificar nos termos e no processo, e não irregularidades.`,
+        pagedList(acima, r => miniRow(r, '+' + (pctAdd(r) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%', `${brlShort(baseValue(r))} → ${brlShort(r._v)}`), 'Nenhum contrato verificado ultrapassa 25%.'))));
+    app.querySelector('h1').focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ about & data pages
@@ -592,9 +684,14 @@
       h('h2', { text: 'Etapas do projeto' }),
       h('ol', { class: 'roadmap' },
         h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
-        li(h('b', { text: 'Monitor. ' }), 'Novos contratos, renovações e aditamentos, com alertas. Já disponível por ', h('a', { href: 'data/novos.xml', text: 'RSS' }), ' e pelo acompanhamento de empresas.'),
+        h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e aumentos acima de 25%, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
         li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local.'),
         li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
+      h('h2', { text: 'Como receber alertas' }),
+      h('ul', null,
+        li(h('b', { text: 'RSS: ' }), 'assine ', h('a', { href: 'data/novos.xml', text: 'novos contratos' }), ', ', h('a', { href: 'data/aditivos.xml', text: 'termos aditivos' }), ' ou o feed de um órgão específico (na página Novidades) em qualquer leitor de RSS, como Feedly ou Inoreader. Alguns serviços gratuitos enviam um feed RSS por e-mail.'),
+        li(h('b', { text: 'Empresas: ' }), 'na página de um contrato, use “Acompanhar esta empresa”. Novos contratos dela aparecem destacados na busca deste navegador.'),
+        li(h('b', { text: 'Telegram: ' }), 'quando o canal oficial do projeto estiver ativo, o link aparecerá aqui.')),
       h('h2', { text: 'Correções e contribuições' }),
       h('p', null, 'Encontrou um erro ou quer ajudar? O projeto é de código aberto: ', ext(REPO, 'github.com/Fernandosr85/fiscaliza-sp'), '. Correções são registradas publicamente.')));
     app.querySelector('h1').setAttribute('tabindex', '-1');
@@ -613,10 +710,11 @@
         h('li', null, h('a', { href: 'data/contratos.csv', text: 'contratos.csv' }), ': planilha (separador ponto e vírgula, UTF-8), abre no Excel e no LibreOffice.'),
         h('li', null, h('a', { href: 'data/contratos.json', text: 'contratos.json' }), ': base completa, com aditivos e documentos.'),
         h('li', null, h('a', { href: 'data/novos.xml', text: 'novos.xml' }), ': feed RSS dos 50 contratos publicados mais recentemente (use em um leitor de RSS para receber novidades).'),
+        h('li', null, h('a', { href: 'data/aditivos.xml', text: 'aditivos.xml' }), ': feed RSS dos termos aditivos e apostilamentos mais recentes.'),
         h('li', null, h('a', { href: 'data/meta.json', text: 'meta.json' }), ': resumo da última coleta, pendências e avisos.')),
       h('p', { text: `Base gerada em ${DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'} · ${DB.total.toLocaleString('pt-BR')} contratos · modo: ${DB.modo === 'amostra' ? 'amostra inicial' : 'coleta completa'}.` }),
       h('h2', { text: `Órgãos monitorados (${orgs.length})` }),
-      h('ul', null, orgs.map(([c, n]) => h('li', null, `${n} · CNPJ ${fmtCNPJ(c)} · `, h('b', { text: `${counts[c] || 0} contratos` })))),
+      h('ul', null, orgs.map(([c, n]) => h('li', null, `${n} · CNPJ ${fmtCNPJ(c)} · `, h('b', { text: `${counts[c] || 0} contratos` }), ' · ', h('a', { href: `data/rss/${c}.xml`, text: 'RSS' })))),
       h('p', { class: 'meta' }, 'Falta algum órgão? A lista fica em ', ext(REPO + '/blob/main/coletor/orgaos.json', 'coletor/orgaos.json'), ' e aceita sugestões.')));
     app.querySelector('h1').setAttribute('tabindex', '-1');
     app.querySelector('h1').focus({ preventScroll: true });
@@ -635,14 +733,15 @@
       try { id = decodeURIComponent(id); } catch { /* keep raw */ }
       contractView(id, lastRoute === 'search');
       window.scrollTo(0, 0);
-    } else if (path === '#/sobre') { nav('sobre'); aboutView(); window.scrollTo(0, 0); }
+    } else if (path === '#/novidades') { nav('novidades'); monitorView(); window.scrollTo(0, 0); }
+    else if (path === '#/sobre') { nav('sobre'); aboutView(); window.scrollTo(0, 0); }
     else if (path === '#/dados') { nav('dados'); dataView(); window.scrollTo(0, 0); }
     else {
       nav('busca');
       document.title = 'Fiscaliza SP · Contratos da Prefeitura de São Paulo';
       searchView();
     }
-    lastRoute = path.startsWith('#/contrato') ? 'contract' : path === '#/sobre' ? 'about' : path === '#/dados' ? 'data' : 'search';
+    lastRoute = path.startsWith('#/contrato') ? 'contract' : path === '#/sobre' ? 'about' : path === '#/dados' ? 'data' : path === '#/novidades' ? 'monitor' : 'search';
   }
 
   async function boot() {
