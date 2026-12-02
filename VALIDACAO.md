@@ -27,7 +27,7 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 | L1 | Registro do incidente e orientação jurídica | aberto | Registro técnico na seção 4.6 | Orientação jurídica obtida e decisão sobre comunicação registrada |
 | I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v3 (seção 3.1); testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria | Critérios A1, A2 e A3 (seção 5.6) cumpridos para cada classe exibida |
 | I2 | Exibição de valores do SOF | implementado | `coletor/politica_sof.json` vazio; valores de classes não aprovadas também ficam fora dos dados abertos | Só muda por commit que cite a entrada de aprovação na seção 6 |
-| I3 | Validação por amostragem | aberto | R (300) e D (100) sorteadas; tamanho de F fixado em 320 antes de qualquer veredito; revisão pendente | Amostras revisadas e métricas registradas na seção 6 |
+| I3 | Validação por amostragem | aberto | R (300), D (100) e F (320, tamanho fixado antes de qualquer veredito) sorteadas; revisão pendente | Amostras revisadas e métricas registradas na seção 6 |
 | I4 | Material restrito da validação | implementado | Planilhas, respostas do algoritmo e vereditos fora do repositório público; compromissos SHA-256 publicados; rodadas novas gravam só o pacote cifrado (seção 5.4) | — |
 
 Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, I1, I2, I3.
@@ -293,6 +293,8 @@ O script informa os critérios, mas **não altera a política**. A aprovação �
 | 2026-12-02 | **Verificação pós-push em clone novo do GitHub:** 0 achados da barreira ampliada em todo o histórico alcançável; nenhum identificador antigo no conteúdo nem nas mensagens; nenhum material restrito em nenhum commit; testes passando; JSON, CSV e RSS atuais limpos; resumo público da validação sem valores do SOF; agendamento suspenso. CI da publicação: barreira sobre o site montado com 0 achados | — |
 | 2026-12-02 | **Resíduos:** commits antigos ainda respondem por identificador direto na API do GitHub, como a documentação prevê. Pedido de remoção ao Suporte do GitHub preparado, a cargo do responsável. 7 artefatos `github-pages` de commits antigos sem dados pessoais (só citam o identificador antigo nos metadados) expiram em até 1 dia. A correspondência entre identificadores antigos e novos está em registro privado | — |
 | 2026-12-02 | Semente da amostra F registrada antes do sorteio: `fiscaliza-sp-validacao-v3-forte-1` (tamanho fixado: 320) | — |
+| 2026-12-02 | **Amostra F sorteada:** 320/320 contratos `forte`, depois de examinar 794 contratos elegíveis fora de R e D; 0 erros de consulta. Situação dos examinados: `forte` 320 (40,3%), `provavel` 224 (28,2%), `nao_encontrado` 123, `inconclusivo` 106, `conflito` 19, `forte_ressalva` 2. Hashes do código congelado iguais aos de R e D. Material restrito publicado só cifrado; aberto fora do repositório, com os compromissos SHA-256 conferidos | [execução do sorteio F](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46923366261), `validacao/amostra_forte.json`, `validacao/lacrado/` |
+| 2026-12-02 | Planilhas de R, D e F entregues ao responsável fora do repositório; respostas do algoritmo entregues como arquivos lacrados, a serem guardados por quem não revisa | — |
 | — | Revisão manual: *pendente* | — |
 
 ---
