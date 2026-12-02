@@ -1,0 +1,394 @@
+{
+  "executado_em": "2026-12-02T13:35:30+00:00",
+  "geosampa_wfs": [
+    {
+      "camada": "subprefeitura",
+      "status_contagem": 200,
+      "total": 32,
+      "status_amostra": 200,
+      "geometria": "Polygon",
+      "campos": [
+        "cd_identificador_subprefeitura",
+        "cd_regiao_05",
+        "cd_regiao_08",
+        "cd_subprefeitura",
+        "cd_tipo_discrepancia",
+        "cd_usuario_atualizacao",
+        "dt_atualizacao",
+        "dt_criacao",
+        "nm_regiao_05",
+        "nm_regiao_08",
+        "nm_subprefeitura",
+        "qt_area_metro",
+        "qt_area_quilometro",
+        "sg_fonte_original",
+        "sg_subprefeitura",
+        "tx_escala"
+      ],
+      "exemplo": {
+        "cd_identificador_subprefeitura": 26,
+        "cd_subprefeitura": "16",
+        "nm_subprefeitura": "CIDADE ADEMAR",
+        "tx_escala": "1:5000",
+        "sg_fonte_original": "GEOGSG",
+        "dt_criacao": "2023-11-30Z",
+        "cd_tipo_discrepancia": 100200300,
+        "dt_atualizacao": "2026-11-16T21:23:08.126Z",
+        "cd_usuario_atualizacao": "",
+        "sg_subprefeitura": "AD",
+        "qt_area_quilometro": 31,
+        "qt_area_metro": 30807208,
+        "cd_regiao_05": 5,
+        "nm_regiao_05": "Sul",
+        "cd_regiao_08": 8,
+        "nm_regiao_08": "Sul 2"
+      }
+    },
+    {
+      "camada": "distrito_municipal",
+      "status_contagem": 200,
+      "total": 96,
+      "status_amostra": 200,
+      "geometria": "Polygon",
+      "campos": [
+        "cd_distrito_municipal",
+        "cd_identificador_distrito",
+        "cd_identificador_subprefeitura",
+        "cd_regiao_05",
+        "cd_regiao_08",
+        "cd_tipo_discrepancia",
+        "cd_usuario_atualizacao",
+        "dt_atualizacao",
+        "dt_criacao",
+        "nm_distrito_municipal",
+        "nm_regiao_05",
+        "nm_regiao_08",
+        "qt_area_metro",
+        "qt_area_quilometro",
+        "sg_distrito_municipal",
+        "sg_fonte_original",
+        "tx_escala"
+      ],
+      "exemplo": {
+        "cd_identificador_distrito": 8583432,
+        "cd_identificador_subprefeitura": 13,
+        "cd_distrito_municipal": "88",
+        "nm_distrito_municipal": "VILA LEOPOLDINA",
+        "sg_distrito_municipal": "VLE",
+        "tx_escala": "1:5000",
+        "sg_fonte_original": "GEOGSG",
+        "dt_criacao": "2023-11-30Z",
+        "dt_atualizacao": "2026-11-16T21:21:03.141Z",
+        "cd_usuario_atualizacao": null,
+        "cd_tipo_discrepancia": 199299399,
+        "qt_area_quilometro": 6.991,
+        "qt_area_metro": 6990774.21,
+        "cd_regiao_05": 4,
+        "nm_regiao_05": "Oeste",
+        "cd_regiao_08": 6,
+        "nm_regiao_08": "Oeste"
+      }
+    },
+    {
+      "camada": "sac_tapa_buraco",
+      "status_contagem": 200,
+      "total": 41687,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador",
+        "cd_identificador_original_atendimento_cidadao",
+        "dc_assunto",
+        "dc_servico",
+        "dc_tema",
+        "dt_abertura",
+        "dt_carga",
+        "dt_parecer",
+        "nm_logradouro",
+        "nr_logradouro",
+        "sg_orgao_responsavel",
+        "tx_canal_atendimento",
+        "tx_situacao_solicitacao"
+      ],
+      "exemplo_datas": {}
+    },
+    {
+      "camada": "sac_limpeza_bueiro",
+      "status_contagem": 200,
+      "total": 7558,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador",
+        "cd_identificador_original_atendimento_cidadao",
+        "dc_assunto",
+        "dc_servico",
+        "dc_tema",
+        "dt_abertura",
+        "dt_carga",
+        "dt_parecer",
+        "nm_logradouro",
+        "nr_logradouro",
+        "sg_orgao_responsavel",
+        "tx_canal_atendimento",
+        "tx_situacao_solicitacao"
+      ],
+      "exemplo_datas": {}
+    },
+    {
+      "camada": "sac_remocao_entulho",
+      "status_contagem": 200,
+      "total": 12941,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador",
+        "cd_identificador_original_atendimento_cidadao",
+        "dc_assunto",
+        "dc_servico",
+        "dc_tema",
+        "dt_abertura",
+        "dt_carga",
+        "dt_parecer",
+        "nm_logradouro",
+        "nr_logradouro",
+        "sg_orgao_responsavel",
+        "tx_canal_atendimento",
+        "tx_situacao_solicitacao"
+      ],
+      "exemplo_datas": {}
+    },
+    {
+      "camada": "sac_falta_varricao",
+      "status_contagem": 200,
+      "total": 7723,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador",
+        "cd_identificador_original_atendimento_cidadao",
+        "dc_assunto",
+        "dc_servico",
+        "dc_tema",
+        "dt_abertura",
+        "dt_carga",
+        "dt_parecer",
+        "nm_logradouro",
+        "nr_logradouro",
+        "sg_orgao_responsavel",
+        "tx_canal_atendimento",
+        "tx_situacao_solicitacao"
+      ],
+      "exemplo_datas": {}
+    },
+    {
+      "camada": "controle_uso_via_publica_geoinfra",
+      "status_contagem": 200,
+      "total": 1902,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador_controle_uso_via_publica",
+        "cd_identificador_original",
+        "dt_carga",
+        "nm_permissionaria",
+        "tx_status_obra",
+        "tx_tipo_obra"
+      ],
+      "exemplo": {
+        "cd_identificador_controle_uso_via_publica": 1,
+        "cd_identificador_original": 137517919,
+        "tx_tipo_obra": "EMERGENCIA",
+        "tx_status_obra": "ENCERRADA",
+        "nm_permissionaria": "Companhia de Saneamento Básico do Estado de São Paulo/MNED",
+        "dt_carga": "2026-01-31Z"
+      }
+    },
+    {
+      "camada": "obra_drenagem_planejada",
+      "status_contagem": 200,
+      "total": 167,
+      "status_amostra": 200,
+      "geometria": "Polygon",
+      "campos": [
+        "cd_identificador_obra_drenagem",
+        "cd_identificador_original",
+        "dt_atualizacao",
+        "nm_bacia",
+        "nm_endereco",
+        "nm_intervencao",
+        "tp_geometria_fonte_original"
+      ],
+      "exemplo": {
+        "cd_identificador_obra_drenagem": 149,
+        "cd_identificador_original": 89,
+        "nm_intervencao": "Reservatório Tiquatira (RTQ-02) + convivência com a inundação",
+        "tp_geometria_fonte_original": "ponto",
+        "nm_endereco": "Av. Gov. Carvalho Pinto x Av. Taruma",
+        "nm_bacia": "Tiquatira - Leste",
+        "dt_atualizacao": "2025-05-15Z"
+      }
+    },
+    {
+      "camada": "intervencao_caderno_drenagem",
+      "status_contagem": 200,
+      "total": 2513,
+      "status_amostra": 200,
+      "geometria": "Polygon",
+      "campos": [
+        "cd_etapa_implantacao",
+        "cd_identificador_intervencao_caderno_drenagem",
+        "cd_identificador_original",
+        "cd_intervencao_anterior",
+        "cd_intervencao_caderno_drenagem",
+        "cd_solucao_alternativa",
+        "dc_tipo_intervencao",
+        "dt_atualizacao",
+        "nm_caderno_drenagem",
+        "nm_intervencao_caderno_drenagem",
+        "nm_localizacao",
+        "qt_area_planta_metro",
+        "qt_area_secao_metro",
+        "qt_extensao_metro",
+        "qt_volume_armazenamento_metro"
+      ],
+      "exemplo": {
+        "cd_identificador_intervencao_caderno_drenagem": 1,
+        "cd_identificador_original": 1005,
+        "cd_solucao_alternativa": 1,
+        "cd_etapa_implantacao": 3,
+        "nm_intervencao_caderno_drenagem": "Ampliação de seção transversal",
+        "cd_intervencao_caderno_drenagem": "CCJ-01",
+        "cd_intervencao_anterior": null,
+        "dc_tipo_intervencao": "Ampliação de seção tr",
+        "qt_extensao_metro": 135,
+        "qt_area_planta_metro": 268,
+        "qt_area_secao_metro": 4,
+        "qt_volume_armazenamento_metro": 0,
+        "nm_localizacao": "Córrego Corujas",
+        "nm_caderno_drenagem": "Belini/Corujas",
+        "dt_atualizacao": "2026-07-23Z"
+      }
+    },
+    {
+      "camada": "servico_varricao_lote_amlurb",
+      "status_contagem": 200,
+      "total": 11,
+      "status_amostra": 200,
+      "geometria": "Polygon",
+      "campos": [
+        "cd_identificador_original",
+        "cd_identificador_servico_varricao_lote_amlurb",
+        "cd_lote_varricao",
+        "nm_empresa",
+        "tx_link_programacao_cata_bagulho"
+      ],
+      "exemplo": {
+        "cd_identificador_servico_varricao_lote_amlurb": 1,
+        "cd_identificador_original": 14,
+        "cd_lote_varricao": "1",
+        "nm_empresa": "Sustentare",
+        "tx_link_programacao_cata_bagulho": "https://prefeitura.sp.gov.br/web/subprefeituras/w/secretaria_executiva_de_limpeza_urbana/346132"
+      }
+    },
+    {
+      "camada": "iluminacao_publica",
+      "status_contagem": 200,
+      "total": 662945,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador_iluminacao_publica",
+        "cd_numero_imovel",
+        "cd_placa",
+        "dc_tipo_iluminacao_publica",
+        "dt_carga",
+        "sg_fonte_original",
+        "tx_endereco",
+        "tx_unidade"
+      ],
+      "exemplo": {
+        "cd_identificador_iluminacao_publica": 115061,
+        "cd_numero_imovel": null,
+        "dc_tipo_iluminacao_publica": "LED",
+        "dt_carga": "2026-10-21Z",
+        "sg_fonte_original": "SMUL/ILUME",
+        "tx_endereco": "RUA CARDOSO DE OLIVEIRA",
+        "cd_placa": "IP0487798",
+        "tx_unidade": " "
+      }
+    },
+    {
+      "camada": "risco_ocorrencia_alagamento",
+      "status_contagem": 200,
+      "total": 315,
+      "status_amostra": 200,
+      "geometria": "Point",
+      "campos": [
+        "cd_identificador",
+        "dc_tipo_ocorrencia",
+        "dt_carga",
+        "dt_ocorrencia",
+        "nm_distrito",
+        "nm_subprefeitura",
+        "sg_fonte_original"
+      ],
+      "exemplo": {
+        "cd_identificador": "1458",
+        "dt_ocorrencia": "2026-04-01Z",
+        "dc_tipo_ocorrencia": "ALAGAMENTO",
+        "nm_distrito": null,
+        "dt_carga": "2026-11-16Z",
+        "nm_subprefeitura": "VP - VILA PRUDENTE",
+        "sg_fonte_original": "SIGRC"
+      }
+    },
+    {
+      "camada": "obra_arte",
+      "status_contagem": 200,
+      "total": 6548,
+      "status_amostra": 200,
+      "geometria": "LineString",
+      "campos": [
+        "cd_identificador_obra_arte",
+        "cd_identificador_obra_arte_original",
+        "sg_fonte_original",
+        "tx_ano_referencia",
+        "tx_escala",
+        "tx_tipo_obra_arte"
+      ],
+      "exemplo": {
+        "cd_identificador_obra_arte": 1,
+        "cd_identificador_obra_arte_original": 3,
+        "tx_tipo_obra_arte": "PONTE",
+        "tx_escala": "1:1.000",
+        "tx_ano_referencia": "2004      ",
+        "sg_fonte_original": "GEOINFO"
+      }
+    }
+  ],
+  "dados_abertos": [
+    {
+      "consulta": "obras abertas",
+      "status": 200,
+      "corpo": "<!DOCTYPE html>\r\n<html><head>\r\n<meta http-equiv=\"Pragma\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Expires\" content=\"-1\"/>\r\n<meta http-equiv=\"CacheControl\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Conten"
+    },
+    {
+      "consulta": "obras",
+      "status": 200,
+      "corpo": "<!DOCTYPE html>\r\n<html><head>\r\n<meta http-equiv=\"Pragma\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Expires\" content=\"-1\"/>\r\n<meta http-equiv=\"CacheControl\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Conten"
+    },
+    {
+      "consulta": "execução orçamentária",
+      "status": 200,
+      "corpo": "<!DOCTYPE html>\r\n<html><head>\r\n<meta http-equiv=\"Pragma\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Expires\" content=\"-1\"/>\r\n<meta http-equiv=\"CacheControl\" content=\"no-cache\"/>\r\n<meta http-equiv=\"Conten"
+    }
+  ],
+  "obras_abertas": {
+    "status": null,
+    "titulo": null,
+    "endpoints_no_html": [],
+    "scripts": [],
+    "inicio": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1011)>"
+  }
+}
