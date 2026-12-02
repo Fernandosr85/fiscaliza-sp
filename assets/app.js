@@ -178,6 +178,9 @@
     const b = baseValue(r), a = amendedValue(r);
     return typeof b === 'number' && b > 0 && typeof a === 'number' ? (a - b) / b : null;
   }
+  const sofOk = r => !!(r.sof && !r.sof.nao_encontrado);
+  const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;
+  const fmtPct = x => (x * 100).toLocaleString('pt-BR', { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + '%';
   function prepare(data) {
     for (const r of data.registros) {
       const termos = r.termos || [];
@@ -265,6 +268,7 @@
       h('p', { class: 'meta' }, h('b', { text: r.fornecedor || 'Fornecedor não informado' }), r.cnpj ? ' · CNPJ ' + fmtCNPJ(r.cnpj) : ''),
       h('p', { class: 'meta', text: [orgName(r), r.unidade].filter(Boolean).join(' · ') }),
       h('p', { class: 'meta', text: `Contrato ${r.numero || '—'} · vigência ${dateBR(r.inicio)} a ${dateBR(endOf(r))} · publicado em ${dateBR(r.publicacao)}` }),
+      sofOk(r) ? h('p', { class: 'meta' }, 'Pago até agora (SOF): ', h('b', { text: brl(r.sof.pago) }), pctPaid(r) !== null ? ` · ${fmtPct(pctPaid(r))} do valor contratado` : '') : null,
       item.why ? h('p', { class: 'meta' }, 'Encontrado por termo relacionado: ', h('b', { text: item.why.slice(0, 4).join(', ') })) : null,
       h('div', { class: 'row-links' }, h('a', { href: contractHash(r.id), text: 'Ver contrato completo' }), ext(r.url, 'Fonte oficial (PNCP) ↗')));
   }
@@ -377,7 +381,9 @@
         h('div', { class: 'stat' }, h('small', { text: 'Contratos encontrados' }), h('strong', { text: items.length.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Vigentes pelo prazo publicado' }), h('strong', { text: active.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Soma dos valores contratados' }), h('strong', { text: valued.length ? brlShort(total) : '—' }),
-          h('em', { text: `${valued.length} de ${items.length} com valor · não é valor pago` })));
+          h('em', { text: (() => { const paid = items.filter(x => sofOk(x.r)); return paid.length
+            ? `pago até agora: ${brlShort(paid.reduce((a, x) => a + x.r.sof.pago, 0))}, em ${paid.length.toLocaleString('pt-BR')} de ${items.length.toLocaleString('pt-BR')} contrato${items.length > 1 ? 's' : ''} já cruzado${items.length > 1 ? 's' : ''} com o SOF`
+            : `${valued.length} de ${items.length} com valor · não é valor pago`; })() })));
       heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
       expanded.replaceChildren();
       if (P.groups.length && p.m !== 'numero' && p.m !== 'fornecedor') {
@@ -408,9 +414,10 @@
   }
 
   function downloadCSV(records) {
-    const keys = ['id', 'numero', 'processo', 'orgao', 'unidade', 'fornecedor', 'cnpj', 'objeto', 'modalidade', 'valor_inicial', 'valor_global', 'valor_atual', 'inicio', 'fim', 'situacao', 'publicacao', 'url'];
+    const keys = ['id', 'numero', 'processo', 'orgao', 'unidade', 'fornecedor', 'cnpj', 'objeto', 'modalidade', 'valor_inicial', 'valor_global', 'valor_atual', 'valor_empenhado_sof', 'valor_liquidado_sof', 'valor_pago_sof', 'inicio', 'fim', 'situacao', 'publicacao', 'url'];
+    const sofKey = { valor_empenhado_sof: 'empenhado', valor_liquidado_sof: 'liquidado', valor_pago_sof: 'pago' };
     const esc = v => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
-    const rows = records.map(r => keys.map(k => esc(k === 'valor_atual' ? r._v : k === 'situacao' ? STATE[r._s][0] : k === 'orgao' ? orgName(r) : k === 'fim' ? endOf(r) : r[k])).join(';'));
+    const rows = records.map(r => keys.map(k => esc(sofKey[k] ? (sofOk(r) ? r.sof[sofKey[k]] : '') : k === 'valor_atual' ? r._v : k === 'situacao' ? STATE[r._s][0] : k === 'orgao' ? orgName(r) : k === 'fim' ? endOf(r) : r[k])).join(';'));
     const blob = new Blob(['﻿' + [keys.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -537,8 +544,31 @@
         h('div', { class: 'kpi' + (pct > 0.005 ? ' up' : '') }, h('small', { text: 'Variação por termos aditivos' }),
           h('strong', { text: pct === null ? '—' : (pct > 0 ? '+' : '') + (pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' }),
           h('em', { text: pct === null ? (r.detalhes_em ? 'nenhum termo com valor publicado' : 'aditivos ainda não verificados') : pct > 0.25 ? 'acima de 25%: veja os termos e o processo' : 'em relação ao valor global original' })),
-        h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: 'Não publicado' }), h('em', { text: 'pagamentos não constam no PNCP' }))),
+        sofOk(r)
+          ? h('div', { class: 'kpi' }, h('small', { text: 'Valor pago (SOF)' }), h('strong', { text: brlShort(r.sof.pago) }),
+              h('em', { text: pctPaid(r) !== null ? `${fmtPct(pctPaid(r))} do valor contratado` : brl(r.sof.pago) }))
+          : h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: r.sof ? 'Não localizado' : 'Em consulta' }),
+              h('em', { text: r.sof ? `sem registro no SOF (consulta em ${dateBR(r.sof.em)})` : 'cruzamento com o SOF em andamento' }))),
       progress,
+      sofOk(r) ? (() => {
+        const base = Math.max(r._v || 0, r.sof.empenhado || 0, r.sof.pago || 0) || 1;
+        const seg = (v, cls) => { const i = h('i', { class: cls }); i.style.width = (100 * Math.min(1, (v || 0) / base)).toFixed(1) + '%'; return i; };
+        return h('section', { class: 'section' }, h('h2', { text: 'Execução financeira' }),
+          h('div', { class: 'paybars', role: 'img', 'aria-label': `Empenhado ${brl(r.sof.empenhado)}, liquidado ${brl(r.sof.liquidado)}, pago ${brl(r.sof.pago)}, contratado ${brl(r._v)}` },
+            h('div', null, h('span', { text: 'Contratado' }), h('div', { class: 'bar' }, seg(r._v, 'b-contr')), h('b', { text: brlShort(r._v) })),
+            h('div', null, h('span', { text: 'Empenhado' }), h('div', { class: 'bar' }, seg(r.sof.empenhado, 'b-emp')), h('b', { text: brlShort(r.sof.empenhado) })),
+            h('div', null, h('span', { text: 'Liquidado' }), h('div', { class: 'bar' }, seg(r.sof.liquidado, 'b-liq')), h('b', { text: brlShort(r.sof.liquidado) })),
+            h('div', null, h('span', { text: 'Pago' }), h('div', { class: 'bar' }, seg(r.sof.pago, 'b-pago')), h('b', { text: brlShort(r.sof.pago) }))),
+          h('p', { class: 'meta', text: 'Empenhado: valor reservado no orçamento. Liquidado: serviço ou entrega atestado pela Prefeitura. Pago: valor efetivamente transferido à empresa.' }),
+          h('div', { class: 'facts' },
+            fact('Nº do contrato no SOF', r.sof.numero || (r.sof.codigos || []).join(', ')),
+            fact('Aditamentos registrados no SOF', brl(r.sof.aditamentos)),
+            fact('Reajustes registrados no SOF', brl(r.sof.reajustes)),
+            fact('Empenhos anulados', brl(r.sof.anulado)),
+            fact('Registros no SOF', String(r.sof.registros || 1), r.sof.registros > 1 ? h('small', { text: 'valores somados' }) : null),
+            fact('Consultado em', dateBR(r.sof.em))),
+          h('p', { class: 'source-note', text: 'Fonte: Sistema de Orçamento e Finanças (SOF) da Prefeitura de São Paulo, via API-SOF, localizado pelo número do processo e CNPJ da empresa. Atualizado semanalmente para contratos em andamento.' }));
+      })() : null,
       h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
         h('div', { class: 'facts' },
           fact('Empresa contratada', r.fornecedor, r.cnpj ? h('a', { href: '#/busca?m=fornecedor&q=' + r.cnpj, text: `CNPJ ${fmtCNPJ(r.cnpj)} · ${sameSupplier} contrato${sameSupplier > 1 ? 's' : ''} nesta base` }) : null),
@@ -560,8 +590,8 @@
       h('section', { class: 'section' }, h('h2', { text: 'Aditamentos e apostilamentos' }), termosBox),
       h('section', { class: 'section' }, h('h2', { text: 'Documentos oficiais' }), arquivosBox, detailNote),
       h('section', { class: 'section' }, h('h2', { text: 'Ainda não disponível nesta base' }),
-        h('p', { class: 'meta', text: 'Estas informações não estão no PNCP de forma estruturada. Elas fazem parte das próximas etapas do projeto e podem constar nos documentos acima ou no processo administrativo.' }),
-        h('div', { class: 'unavailable' }, [['Valor pago e empenhos', 'execução orçamentária municipal'], ['Justificativa da contratação', 'consta no processo/edital'],
+        h('p', { class: 'meta', text: 'Estas informações não estão disponíveis de forma estruturada nas fontes usadas. Elas fazem parte das próximas etapas do projeto e podem constar nos documentos acima ou no processo administrativo.' }),
+        h('div', { class: 'unavailable' }, [...(sofOk(r) ? [['Notas fiscais e pagamentos individuais', 'detalhe por nota de liquidação']] : [['Valor pago e empenhos', 'ainda não localizado no SOF']]), ['Justificativa da contratação', 'consta no processo/edital'],
           ['Locais exatos de execução', 'sem geolocalização no PNCP'], ['Fiscal do contrato', 'publicado em atos próprios'],
           ['Ordens de serviço e medições', 'documentos internos da execução'], ['Histórico de intervenções no mesmo local', 'módulo de investigação']]
           .map(([a, b]) => h('div', null, h('b', { text: a }), b)))),
@@ -571,7 +601,7 @@
         h('button', { class: 'btn', type: 'button', text: 'Copiar link permanente', onclick: () => copy(url) }),
         watchBtn,
         ext(r.url, 'Fonte oficial no PNCP ↗', 'btn')),
-      h('p', { class: 'source-note', text: 'Todas as informações desta página vêm de registros oficiais publicados pelo órgão contratante no PNCP. O Fiscaliza SP não altera valores nem faz acusações; apenas organiza dados públicos. Valor contratado não equivale a valor pago.' }));
+      h('p', { class: 'source-note', text: 'Todas as informações desta página vêm de registros oficiais: o PNCP (contrato, termos e documentos) e o SOF da Prefeitura (execução financeira). O Fiscaliza SP não altera valores nem faz acusações; apenas organiza dados públicos.' }));
 
     app.replaceChildren(h('a', { class: 'back', href: '#/', text: '← Voltar à busca', onclick: e => { if (fromSearch) { e.preventDefault(); history.back(); } } }), doc);
     doc.querySelector('h1').focus({ preventScroll: true });
@@ -672,11 +702,11 @@
           ['Baseado em documentos', 'Mostra apenas o que foi publicado oficialmente. Não faz acusações nem inferências automáticas.']]
           .map(([a, b]) => h('div', null, h('b', { text: a }), b))),
       h('h2', { text: 'De onde vêm os dados' }),
-      h('p', null, 'Do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor automático consulta a API oficial todos os dias, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
+      h('p', null, 'Contratos, aditivos e documentos vêm do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor automático consulta a API oficial todos os dias, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
       h('p', { text: 'Diferentes secretarias e fundos municipais têm CNPJs próprios. Por isso, o coletor também procura diariamente novos órgãos do Executivo municipal de São Paulo nas publicações nacionais e os inclui automaticamente.' }),
       h('h2', { text: 'Como ler as informações' }),
       h('ul', null,
-        li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato; pagamentos e empenhos estão na execução orçamentária, ainda não integrada.'),
+        li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato. Empenhos, liquidações e pagamentos vêm do Sistema de Orçamento e Finanças (SOF) da Prefeitura, localizados pelo número do processo e pelo CNPJ da empresa. Quando o contrato não é localizado no SOF, o site informa isso em vez de estimar.'),
         li(h('b', { text: 'Vigência ' }), 'é calculada pelas datas publicadas, incluindo prorrogações por termo aditivo. Rescisões e suspensões só aparecem se publicadas.'),
         li(h('b', { text: 'Ausência não é prova. ' }), 'Se um contrato não aparece, ele pode não ter sido publicado no PNCP, ser anterior à obrigação de publicação ou pertencer a um órgão ainda não monitorado.'),
         li(h('b', { text: 'Busca por finalidade ' }), 'usa um vocabulário público de termos relacionados (por exemplo, “enchentes” também procura drenagem e galerias pluviais). Ela não interpreta a justificativa jurídica do contrato.'),
@@ -685,7 +715,7 @@
       h('ol', { class: 'roadmap' },
         h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
         h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e aumentos acima de 25%, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
-        li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local.'),
+        li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. (Iniciada: valores empenhados, liquidados e pagos de cada contrato, via SOF.)'),
         li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
       h('h2', { text: 'Como receber alertas' }),
       h('ul', null,

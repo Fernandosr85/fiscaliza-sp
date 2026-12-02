@@ -210,3 +210,12 @@ footer p { margin: 4px 0; }
 .list li .top-line a { font-weight: 650; }
 .section .btn.small { margin-top: 4px; }
 [tabindex="-1"]:focus { outline: none; }
+.paybars { display: grid; gap: 8px; margin: 4px 0 10px; }
+.paybars > div { display: grid; grid-template-columns: 96px 1fr 110px; align-items: center; gap: 10px; font-size: 14px; }
+.paybars b { text-align: right; font-variant-numeric: tabular-nums; }
+.paybars .bar { height: 12px; }
+.b-contr { background: #9fb6c3 !important; }
+.b-emp { background: #6d8fb3 !important; }
+.b-liq { background: #3d7fa8 !important; }
+.b-pago { background: var(--accent) !important; }
+@media (max-width: 520px) { .paybars > div { grid-template-columns: 80px 1fr 84px; } }

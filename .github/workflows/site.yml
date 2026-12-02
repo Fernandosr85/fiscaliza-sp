@@ -61,6 +61,13 @@ jobs:
           args=(--descobrir-dias 2 --max-detalhes "$MAX_DETALHES" --tempo-max 200)
           if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
           python coletor/collect.py "${args[@]}"
+      - name: Cruzar com pagamentos do SOF (Prefeitura)
+        env:
+          SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
+          SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
+          FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        # Own 60-minute budget; together with the 200-minute collector it stays under the 300-minute job limit.
+        run: python coletor/pagamentos.py --max 8000 --tempo-max 60
       - name: Salvar base atualizada
         run: |
           git config user.name "fiscaliza-sp-bot"
@@ -70,6 +77,8 @@ jobs:
             echo "Sem alterações nos dados."
           else
             git commit -m "Atualiza dados do PNCP ($(TZ=America/Sao_Paulo date +%F))"
+            # Code may have been pushed while this run was collecting: replay the data commit on top of it.
+            git pull --rebase -q origin "${GITHUB_REF_NAME}"
             git push
           fi
       - name: Enviar novidades ao Telegram (opcional)

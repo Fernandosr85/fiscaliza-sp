@@ -52,7 +52,7 @@ PURCHASE_ID = re.compile(r"(\d{14})-1-(\d+)/(\d{4})")
 
 # Fields filled by the detail step; preserved when a contract is re-collected.
 DETAIL_FIELDS = ("termos", "arquivos", "modalidade", "amparo", "valor_homologado",
-                 "detalhes_em", "detalhes_ref")
+                 "detalhes_em", "detalhes_ref", "sof")
 
 
 def log(*parts):
@@ -431,7 +431,10 @@ def safe_cell(value) -> str:
 
 CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "fornecedor", "cnpj",
               "objeto", "categoria", "tipo", "modalidade", "valor_inicial", "valor_global",
+              "valor_empenhado_sof", "valor_liquidado_sof", "valor_pago_sof", "sof_consultado_em",
               "assinatura", "inicio", "fim", "publicacao", "compra", "url"]
+SOF_CSV = {"valor_empenhado_sof": "empenhado", "valor_liquidado_sof": "liquidado",
+           "valor_pago_sof": "pago", "sof_consultado_em": "em"}
 
 
 def to_csv(records) -> str:
@@ -439,7 +442,10 @@ def to_csv(records) -> str:
     w = csv.writer(buf, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_ALL)
     w.writerow(CSV_FIELDS)
     for r in records:
-        w.writerow([safe_cell(r.get(k)) for k in CSV_FIELDS])
+        sof = r.get("sof") or {}
+        found = sof and not sof.get("nao_encontrado")
+        w.writerow([safe_cell((sof.get(SOF_CSV[k]) if found or k == "sof_consultado_em" else None)
+                              if k in SOF_CSV else r.get(k)) for k in CSV_FIELDS])
     return "﻿" + buf.getvalue()
 
 
@@ -548,6 +554,10 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "orgaos_consultados": len(orgs),
         "contratos_por_orgao": per_org,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
+        "pagamentos_sof": {
+            "consultados": sum(1 for r in records if r.get("sof")),
+            "encontrados": sum(1 for r in records if r.get("sof") and not r["sof"].get("nao_encontrado")),
+        },
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
         "janelas_pendentes": pending_windows or [],
         "erros": errors,
