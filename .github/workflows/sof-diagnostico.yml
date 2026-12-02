@@ -25,6 +25,8 @@ jobs:
           SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
           SOF_TOKEN: ${{ secrets.SOF_TOKEN }}
         run: python coletor/sof_diagnostico.py
+      - name: Barreira de privacidade
+        run: python coletor/privacy_gate.py diagnostico
       - name: Salvar resultado (somente dados públicos, sem credenciais)
         run: |
           git config user.name "fiscaliza-sp-bot"

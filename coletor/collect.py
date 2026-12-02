@@ -136,18 +136,32 @@ def text(value) -> str:
 
 
 # CPFs must never be republished (LGPD data minimisation), even when the source text contains them.
-CPF_LABELLED = re.compile(r"CPF[\s:nº°.\-/]*\d[\d.\-/]{6,16}\d", re.I)  # tolerant: sources mistype CPFs
+# tolerant: sources mistype CPFs or publish them partially masked ("***.123.456-**")
+CPF_LABELLED = re.compile(r"C\.?\s?P\.?\s?F[\s:nº°o.\-/]*[\d*][\d.\-/* ]{5,18}[\d*]", re.I)
 CPF_FORMATTED = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
 CPF_IN_NAME = re.compile(r"\s*\b\d{11}\b")  # MEI business names: "NOME DA PESSOA 12345678900"
+# Unlabelled numbers, e.g. "da empresa NOME DA PESSOA 12345678901, CNPJ ...": masked when the CPF check
+# digits are valid. Not preceded by "." or "/" so SEI process numbers (6016.20250123456-7) are kept.
+CPF_BARE = re.compile(r"(?<![\d./])\d{11}(?!\d)")
+CPF_GROUPED_ANY = re.compile(r"(?<![\d])\d{3}[^\w,]{1,2}\d{3}[^\w,]{1,2}\d{3}[^\w,]{1,2}\d{2}(?!\d)")
+
+
+def cpf_checksum(digits_only: str) -> bool:
+    if len(digits_only) != 11 or len(set(digits_only)) == 1:
+        return False
+    n = [int(c) for c in digits_only]
+    return all(n[k] == (sum(n[i] * (k + 1 - i) for i in range(k)) * 10) % 11 % 10 for k in (9, 10))
 
 
 def scrub_cpf(value) -> str:
     s = CPF_LABELLED.sub("CPF [omitido]", text(value))
-    return CPF_FORMATTED.sub("[CPF omitido]", s)
+    s = CPF_FORMATTED.sub("[CPF omitido]", s)
+    s = CPF_GROUPED_ANY.sub(lambda m: "[CPF omitido]" if cpf_checksum(re.sub(r"\D", "", m.group())) else m.group(), s)
+    return CPF_BARE.sub(lambda m: "[nº omitido]" if cpf_checksum(m.group()) else m.group(), s)
 
 
 def scrub_name(value) -> str:
-    return text(CPF_IN_NAME.sub("", scrub_cpf(value)))
+    return text(scrub_cpf(CPF_IN_NAME.sub("", text(value))))
 
 
 def sanitize_record(r: dict) -> dict:

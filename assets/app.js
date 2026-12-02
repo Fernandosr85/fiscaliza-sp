@@ -179,10 +179,14 @@
     return typeof b === 'number' && b > 0 && typeof a === 'number' ? (a - b) / b : null;
   }
   // Defence in depth: the collector already removes CPFs; never display one even if a source slips.
-  const CPF_LABELLED = /CPF[\s:nº°.\-\/]*\d[\d.\-\/]{6,16}\d/gi;
+  const CPF_LABELLED = /C\.?\s?P\.?\s?F[\s:nº°o.\-\/]*[\d*][\d.\-\/* ]{5,18}[\d*]/gi;
   const CPF_FORMATTED = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g;
-  const scrubCpf = v => String(v ?? '').replace(CPF_LABELLED, 'CPF [omitido]').replace(CPF_FORMATTED, '[CPF omitido]');
-  const scrubName = v => scrubCpf(v).replace(/\s*\b\d{11}\b/g, '').trim();
+  const CPF_BARE = /(^|[^\d.\/])(\d{11})(?!\d)/g;
+  const cpfValid = d => { if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const n = [...d].map(Number);
+    return [9, 10].every(k => n[k] === (n.slice(0, k).reduce((a, x, i) => a + x * (k + 1 - i), 0) * 10) % 11 % 10); };
+  const scrubCpf = v => String(v ?? '').replace(CPF_LABELLED, 'CPF [omitido]').replace(CPF_FORMATTED, '[CPF omitido]')
+    .replace(CPF_BARE, (m, pre, d) => pre + (cpfValid(d) ? '[nº omitido]' : d));
+  const scrubName = v => scrubCpf(String(v ?? '').replace(/\s*\b\d{11}\b/g, '')).trim();
   // Payments are shown only for an unambiguous SOF match (matcher v2).
   const sofOk = r => !!(r.sof && r.sof.v === 2 && r.sof.status === 'confirmado');
   const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;

@@ -30,6 +30,8 @@ jobs:
           SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
           SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
         run: python coletor/etapa3_preparar.py
+      - name: Barreira de privacidade
+        run: python coletor/privacy_gate.py diagnostico
       - name: Salvar lista de órgãos e diagnóstico
         run: |
           git config user.name "fiscaliza-sp-bot"

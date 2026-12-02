@@ -21,6 +21,8 @@ jobs:
           python-version: "3.12"
       - name: Consultar GeoSampa (WFS), Dados Abertos e Obras Abertas
         run: python coletor/geo_diagnostico.py
+      - name: Barreira de privacidade
+        run: python coletor/privacy_gate.py diagnostico
       - name: Salvar resultado
         run: |
           git config user.name "fiscaliza-sp-bot"
