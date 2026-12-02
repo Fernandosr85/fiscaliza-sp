@@ -1,0 +1,98 @@
+{
+  "semente": "fiscaliza-sp-validacao-v3-1",
+  "consulta_sof_em": "2026-12-02",
+  "versao_cruzamento": 3,
+  "base_gerada_em": "2026-12-02T01:42:51+00:00",
+  "commit": "[commit anterior à limpeza]",
+  "sha256_codigo": {
+    "pagamentos.py": "ed04ee4c5c1cdd16fd3aa7937dd27cc1d77c169990a072317057dffbe9ea116e",
+    "collect.py": "1b0d414e944d8968f747657a603dd8771161e2f1524b08f302c4f5f84d93fa3e",
+    "politica_sof.json": "6d42bd0bc777a9e9f2d536de13e4ef968656e63199ef65b439536bceab1b7d63"
+  },
+  "populacao_elegivel": 19629,
+  "nao_elegiveis": 701,
+  "representativa": {
+    "tamanho_planejado": 300,
+    "tamanho_obtido": 300,
+    "minimo_por_orgao": 10,
+    "estratos": {
+      "05563306000170": {
+        "populacao": 75,
+        "amostra": 10,
+        "peso": 7.5
+      },
+      "05658440000154": {
+        "populacao": 179,
+        "amostra": 10,
+        "peso": 17.9
+      },
+      "08082743000160": {
+        "populacao": 246,
+        "amostra": 10,
+        "peso": 24.6
+      },
+      "13864377000130": {
+        "populacao": 9652,
+        "amostra": 114,
+        "peso": 84.6667
+      },
+      "41814509000155": {
+        "populacao": 32,
+        "amostra": 10,
+        "peso": 3.2
+      },
+      "45000431000196": {
+        "populacao": 60,
+        "amostra": 10,
+        "peso": 6.0
+      },
+      "46392114000125": {
+        "populacao": 2922,
+        "amostra": 34,
+        "peso": 85.9412
+      },
+      "46395000000139": {
+        "populacao": 123,
+        "amostra": 10,
+        "peso": 12.3
+      },
+      "49269236000117": {
+        "populacao": 210,
+        "amostra": 10,
+        "peso": 21.0
+      },
+      "49269244000163": {
+        "populacao": 6062,
+        "amostra": 72,
+        "peso": 84.1944
+      },
+      "74118514000182": {
+        "populacao": 68,
+        "amostra": 10,
+        "peso": 6.8
+      }
+    },
+    "nao_consultados": []
+  },
+  "dificil": {
+    "cotas": {
+      "multiplos_registros": 30,
+      "antigo": 20,
+      "aditamento": 20,
+      "divergencia_valor": 20,
+      "outras_ambiguidades": 10
+    },
+    "obtido": {
+      "multiplos_registros": 30,
+      "antigo": 20,
+      "aditamento": 20,
+      "divergencia_valor": 20,
+      "outras_ambiguidades": 10
+    },
+    "faltaram": {},
+    "contratos_examinados": 1586,
+    "antigo_significa": "assinatura antes de 2024-01-01"
+  },
+  "consultas_sof": 1886,
+  "erros_sof": 0
+}
