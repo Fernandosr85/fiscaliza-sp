@@ -244,7 +244,7 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in validacao/lacrado/NOME.tgz.
 | `revisor`, `data_revisao` | Quem revisou e quando |
 | `observacao` | Dados pessoais em texto livre (P5), divergências e explicações |
 
-**IA na revisão.** Anotações feitas por IA não contam como veredito. Uma triagem por IA só vale com confirmação humana linha a linha no documento citado, com o campo `revisor` indicando isso.
+**IA na revisão.** Anotações feitas por IA não contam como veredito. Uma triagem por IA só vale com confirmação humana linha a linha no documento citado, com o campo `revisor` indicando isso. O script de métricas trata como pendente qualquer linha com `revisor` vazio ou contendo "pendente".
 
 **Cegueira.** O arquivo de respostas do algoritmo deve ficar com alguém que não revisa (por exemplo, o auditor) até o fim da revisão. Na amostra F o revisor sabe que todos os casos são `forte`, mas não sabe qual candidato foi escolhido.
 
@@ -311,6 +311,7 @@ O script informa os critérios, mas **não altera a política**. A aprovação �
 | 2026-12-02 | Primeira amostra F descartada antes de qualquer veredito; semente da nova F registrada antes do sorteio: `fiscaliza-sp-validacao-v4-forte-1` (tamanho fixado: 320) | `validacao/descartadas/` |
 | 2026-12-02 | **Nova amostra F (v4) sorteada:** 320/320 contratos `forte`, examinando 772 contratos elegíveis fora de R e D. 409 eram notas de empenho, puladas sem consulta; 363 foram consultados, com 0 erros. Situação dos consultados: `forte` 320 (88%), `provavel` 15, `conflito` 11, `nao_encontrado` 9, `forte_ressalva` 7, `inconclusivo` 1. Hash do código igual ao da v4 publicada. Compromissos SHA-256 conferidos fora do repositório. 10 contratos coincidem com a F descartada, por acaso | [execução do sorteio F v4](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46934570362), `validacao/amostra_forte.json`, `validacao/lacrado/` |
 | 2026-12-02 | Planilha da nova F entregue ao responsável fora do repositório; a planilha da F descartada não deve ser revisada | — |
+| 2026-12-02 | Triagem por IA (ChatGPT) da nova F: 29 códigos sugeridos com documento oficial (28 da Cultura, pela relação oficial de contratos da Secretaria; 1 do Município), 291 linhas sem pesquisa. Não contam como veredito. Um caso com valor diferente no documento (R$ 6.500) e no PNCP e no SOF (R$ 4.000) fica para conferência humana | planilha guardada fora do repositório |
 | — | Revisão manual: *pendente* | — |
 
 ---

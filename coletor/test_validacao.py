@@ -77,7 +77,7 @@ def build_samples(d, max_lookups=5000):
     return pub, res, summary
 
 
-def review(res, verdict):
+def review(res, verdict, reviewer="Fernando"):
     """Fill every restricted sheet's codigo_sof_correto with verdict(algorithm entry)."""
     algo = {}
     for name in vm.RESULTS:
@@ -91,6 +91,7 @@ def review(res, verdict):
             rows = list(csv.DictReader(f, delimiter=";"))
         for row in rows:
             row["codigo_sof_correto"] = verdict(algo[(sample, row["id"])])
+            row["revisor"] = reviewer
         if rows:
             with path.open("w", encoding="utf-8-sig", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), delimiter=";")
@@ -248,6 +249,17 @@ class MetricsTests(unittest.TestCase):
             self.assertEqual(m["D"]["por_classe"][first_d["status"]]["errados"], 1)
             self.assertIn("A2", " ".join(m["criterios"][first_d["status"]]["motivos"]))
             self.assertEqual(m["politica_atual"], [])
+
+    def test_unsigned_or_pending_verdicts_do_not_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, res, _ = build_samples(d)
+            review(res, lambda e: "indeterminado", reviewer="ChatGPT (triagem IA, conferência humana pendente)")
+            m = vm.compute(res)
+            self.assertEqual(m["R"]["pendentes"], m["R"]["contratos"])
+            review(res, lambda e: "indeterminado", reviewer="")
+            self.assertEqual(vm.compute(res)["R"]["revisados"], 0)
+            review(res, lambda e: "indeterminado", reviewer="Fernando (triagem IA conferida)")
+            self.assertEqual(vm.compute(res)["R"]["pendentes"], 0)
 
     def test_forte_passes_only_with_a_clean_fixed_sample(self):
         with tempfile.TemporaryDirectory() as d:

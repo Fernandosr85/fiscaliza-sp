@@ -71,6 +71,15 @@ def truth_of(cell: str):
     return int(digits) if digits else "invalido"
 
 
+def human_confirmed(row: dict) -> bool:
+    """A verdict counts only when a reviewer signed it; AI suggestions awaiting confirmation stay pending.
+
+    The reviewer field must be filled and must not say the confirmation is still pending (for example
+    "ChatGPT (triagem IA, conferência humana pendente)"); "Fernando (triagem IA conferida)" counts."""
+    reviewer = (row.get("revisor") or "").strip().lower()
+    return bool(reviewer) and "pendente" not in reviewer
+
+
 def judge(entry: dict, truth) -> str:
     """correto | errado | indeterminado | pendente (chosen record) / recusou_certo | perdeu | indeterminado | pendente."""
     chosen = entry.get("codigo_escolhido")
@@ -205,7 +214,7 @@ def load(val_dir: Path, current_version: bool = True):
         if path.exists():
             with path.open(encoding="utf-8-sig", newline="") as f:
                 for row in csv.DictReader(f, delimiter=";"):
-                    truth[(sample, row["id"])] = truth_of(row.get("codigo_sof_correto"))
+                    truth[(sample, row["id"])] = truth_of(row.get("codigo_sof_correto")) if human_confirmed(row) else "pendente"
                     rows[(sample, row["id"])] = row
     if current_version:
         algo = [reclassify(e, rows[(e["amostra"], e["id"])]) if (e["amostra"], e["id"]) in rows else e for e in algo]
