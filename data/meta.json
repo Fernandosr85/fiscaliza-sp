@@ -1,0 +1,35 @@
+{
+  "gerado_em": "2026-12-02T01:42:51+00:00",
+  "modo": "pncp",
+  "periodo": {
+    "inicio": "2021-01-01",
+    "fim": "2026-12-01"
+  },
+  "total": 20330,
+  "orgaos_consultados": 11,
+  "contratos_por_orgao": {
+    "49269244000163": 6384,
+    "45000431000196": 60,
+    "05563306000170": 75,
+    "46392114000125": 3271,
+    "49269236000117": 210,
+    "13864377000130": 9680,
+    "08082743000160": 247,
+    "05658440000154": 179,
+    "46395000000139": 124,
+    "74118514000182": 68,
+    "41814509000155": 32
+  },
+  "detalhes_pendentes": 19393,
+  "pagamentos_sof": {
+    "consultados": 0,
+    "confirmados": 0,
+    "ambiguos": 0,
+    "divergentes": 0,
+    "nao_encontrados": 0,
+    "em_revisao": 0
+  },
+  "publicacao_mais_recente": "2026-11-30",
+  "janelas_pendentes": [],
+  "erros": []
+}
