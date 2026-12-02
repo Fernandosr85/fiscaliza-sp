@@ -1,0 +1,31 @@
+name: Testar fontes da etapa 3 (GeoSampa e Obras Abertas)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geo-diagnostico
+  cancel-in-progress: false
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Consultar GeoSampa (WFS), Dados Abertos e Obras Abertas
+        run: python coletor/geo_diagnostico.py
+      - name: Salvar resultado
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diagnostico/geo.json
+          git diff --cached --quiet || git commit -m "Diagnóstico das fontes da etapa 3"
+          git pull --rebase -q origin main
+          git push
