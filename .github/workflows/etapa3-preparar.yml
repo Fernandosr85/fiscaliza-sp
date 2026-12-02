@@ -1,0 +1,40 @@
+name: Preparar indicador por subprefeitura (etapa 3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Dias úteis de publicações nacionais a varrer em busca de órgãos municipais"
+        required: false
+        default: "30"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etapa3-preparar
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Descobrir órgãos, consultar orçamento no SOF e testar a base de execução
+        env:
+          DESCOBRIR_DIAS: ${{ github.event.inputs.dias || '30' }}
+          SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
+          SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
+        run: python coletor/etapa3_preparar.py
+      - name: Salvar lista de órgãos e diagnóstico
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coletor/orgaos.json diagnostico/etapa3.json
+          git diff --cached --quiet || git commit -m "Etapa 3: novos órgãos municipais e diagnóstico de orçamento"
+          git pull --rebase -q origin main
+          git push
