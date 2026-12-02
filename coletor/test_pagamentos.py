@@ -106,11 +106,43 @@ class PagamentosTests(unittest.TestCase):
         self.assertEqual((s["status"], s["codigo"]), ("forte", 18958))
 
     def test_number_parsing(self):
-        self.assertEqual(pagamentos.number_parts("015/2026-SMTUR"), (15, 2026))
-        self.assertEqual(pagamentos.number_parts("00038"), (38, None))
-        self.assertEqual(pagamentos.number_parts("08/SMPED/2026"), (8, 2026))
+        self.assertEqual(pagamentos.number_parts("015/2026-SMTUR"), ("contrato", 15, 2026))
+        self.assertEqual(pagamentos.number_parts("00038"), ("contrato", 38, None))
+        self.assertEqual(pagamentos.number_parts("08/SMPED/2026"), ("contrato", 8, 2026))
+        self.assertEqual(pagamentos.number_parts("02419-2025-PE"), ("contrato", 2419, 2025))
+        self.assertEqual(pagamentos.number_parts("2024/6903 - IG"), ("contrato", 6903, 2024))   # year first
+        self.assertEqual(pagamentos.number_parts("2050/2025"), ("contrato", 2050, 2025))       # later year wins
+        self.assertEqual(pagamentos.number_parts("2024NE085952"), ("empenho", 85952, 2024))
+        self.assertEqual(pagamentos.number_parts("2024 NE 85952"), ("empenho", 85952, 2024))
         self.assertIsNone(pagamentos.number_parts(None))
-        self.assertEqual(pagamentos.number_relation({"numOriginalContrato": "015/2025"}, {"numero": "15/2026"}), "diferente")
+        rel = lambda sof, pncp: pagamentos.number_relation({"numOriginalContrato": sof}, {"numero": pncp})
+        self.assertEqual(rel("015/2025", "15/2026"), "diferente")
+        self.assertEqual(rel("2024/6715 - IG", "2024/6903 - IG"), "diferente")   # v3 called these equal
+        self.assertEqual(rel("2024/6903-IG", "2024/6903 - IG"), "igual")
+        self.assertEqual(rel("6903/2024", "2024/6903 - IG"), "igual")             # order does not matter
+        self.assertEqual(rel("2024NE085955", "2024NE085952"), "diferente")       # v3 called these equal
+        self.assertEqual(rel("024/2024", "2024NE085952"), "indisponivel")         # not comparable
+
+    def test_year_only_coincidence_is_a_conflict_even_with_equal_value(self):
+        # Real case found in the first draw of sample F (Cultura, 2024): same process, company and value,
+        # different contract number. Version 3 classified it 'forte'.
+        r = dict(RECORD, numero="2024/6903 - IG", valor_global=3600.0, orgao="SECRETARIA MUNICIPAL DE CULTURA")
+        item = dict(TURISMO, numOriginalContrato="2024/6715 - IG", valPrincipal=3600.0, valPago=3600.0,
+                    valEmpenhadoLiquido=3600.0, valTotalEmpenhado=3600.0, txtDescricaoOrgao="Secretaria Municipal de Cultura")
+        s = pagamentos.summarize([item], "2024", "2026-12-02", r)
+        self.assertEqual(s["status"], "conflito")
+        self.assertNotIn("pago", s)
+
+    def test_commitment_notes_are_never_matched_and_not_queried(self):
+        r = dict(RECORD, numero="2024NE085952")
+        sof = FakeSof(lambda p: [{"lstContratos": [TURISMO]}])
+        s = pagamentos.lookup(sof, r, "2026-12-02")
+        self.assertEqual((s["status"], sof.calls), ("empenho", []))
+        self.assertEqual(pagamentos.summarize([TURISMO], "2026", "2026-12-02", r)["status"], "empenho")
+
+    def test_matcher_version_is_shared(self):
+        self.assertEqual(collect.SOF_MATCHER_VERSION, pagamentos.SOF_VERSION)
+        self.assertEqual(pagamentos.SOF_VERSION, 4)
 
     def test_tries_other_years_then_marks_not_found(self):
         r = dict(RECORD, id="45000431000196-2-000027/2025", assinatura="2024-12-30")
@@ -121,7 +153,7 @@ class PagamentosTests(unittest.TestCase):
 
     def test_refresh_policy(self):
         today = dt.date(2026, 12, 2)
-        ok = {"v": 3, "status": "forte", "pago": 1.0}
+        ok = {"v": pagamentos.SOF_VERSION, "status": "forte", "pago": 1.0}
         self.assertTrue(pagamentos.due(RECORD, today))
         self.assertTrue(pagamentos.due(dict(RECORD, sof={"pago": 1.0, "em": "2026-12-01"}), today))  # old summing matcher
         self.assertTrue(pagamentos.due(dict(RECORD, sof={"v": 2, "status": "confirmado", "em": "2026-12-01"}), today))
@@ -129,17 +161,17 @@ class PagamentosTests(unittest.TestCase):
         self.assertFalse(pagamentos.due(fresh, today))
         self.assertTrue(pagamentos.due(dict(RECORD, sof=dict(ok, em="2026-11-20")), today))           # running: weekly
         self.assertFalse(pagamentos.due(dict(RECORD, fim="2023-01-01", sof=dict(ok, em="2026-11-01")), today))
-        self.assertFalse(pagamentos.due(dict(RECORD, sof={"v": 3, "status": "ambiguo", "em": "2026-11-20"}), today))
+        self.assertFalse(pagamentos.due(dict(RECORD, sof={"v": pagamentos.SOF_VERSION, "status": "ambiguo", "em": "2026-11-20"}), today))
         self.assertFalse(pagamentos.eligible(dict(RECORD, cnpj="")))                                 # individuals never queried
 
     def test_plan_prioritizes_never_checked_recent_first(self):
         a = dict(RECORD, id="a", publicacao="2026-01-01")
         b = dict(RECORD, id="b", publicacao="2026-11-01")
-        c = dict(RECORD, id="c", sof={"v": 3, "status": "forte", "pago": 0.0, "em": "2026-10-01"})
+        c = dict(RECORD, id="c", sof={"v": pagamentos.SOF_VERSION, "status": "forte", "pago": 0.0, "em": "2026-10-01"})
         self.assertEqual([r["id"] for r in pagamentos.plan([c, a, b], dt.date(2026, 12, 2))], ["b", "a", "c"])
 
     def test_outage_stops_early_and_keeps_previous_values(self):
-        recs = [dict(RECORD, id=f"x{i}", sof={"v": 3, "status": "forte", "pago": 7.0, "em": "2026-01-01"}) for i in range(20)]
+        recs = [dict(RECORD, id=f"x{i}", sof={"v": pagamentos.SOF_VERSION, "status": "forte", "pago": 7.0, "em": "2026-01-01"}) for i in range(20)]
         sof = FakeSof(lambda p: RuntimeError("503"))
         stats = pagamentos.run(recs, sof, dt.date(2026, 12, 2), 100, None)
         self.assertEqual(stats["erros"], 4)
@@ -202,7 +234,7 @@ class PagamentosTests(unittest.TestCase):
             self.assertIn('"36000000.0"', csv)
 
     def test_status_approved_later_is_looked_up_again(self):
-        withheld = dict(RECORD, sof={"v": 3, "status": "forte", "em": "2026-12-01", "registros": 1})
+        withheld = dict(RECORD, sof={"v": pagamentos.SOF_VERSION, "status": "forte", "em": "2026-12-01", "registros": 1})
         self.assertFalse(pagamentos.due(withheld, dt.date(2026, 12, 2)))
         self.assertTrue(pagamentos.due(withheld, dt.date(2026, 12, 2), approved=["forte"]))
 

@@ -336,6 +336,9 @@ def build_forte(records: list, sof, seed: str, when: str, size: int, exclude: se
     for r in sorted(eligible, key=lambda r: draw_key(seed + "|F", r["id"])):
         if len(rows) >= size or prober.exhausted:
             break
+        if pagamentos.is_empenho(r):  # a commitment note can never be 'forte'; no query needed
+            screened["empenho"] = screened.get("empenho", 0) + 1
+            continue
         probe = prober.probe(r)
         if not probe:
             continue

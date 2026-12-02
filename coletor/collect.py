@@ -699,6 +699,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
 
 
 SOF_POLICY_FILE = Path(__file__).with_name("politica_sof.json")
+SOF_MATCHER_VERSION = 4  # must equal pagamentos.SOF_VERSION (checked by a test)
 SOF_DISPLAYABLE = ("forte", "forte_ressalva", "provavel")  # statuses that point to one chosen SOF record
 SOF_CHOSEN_KEYS = ("principal", "aditamentos", "reajustes", "empenhado_total", "anulado", "empenhado",
                    "liquidado", "pago", "codigo", "numero", "modalidade", "evidencia")
@@ -730,14 +731,14 @@ def public_sof(s, approved):
 
 def sof_coverage(records, approved=()) -> dict:
     """Counts by SOF match status; results of older matcher versions count as 'em_revisao'."""
-    statuses = ("forte", "forte_ressalva", "provavel", "conflito", "ambiguo", "inconclusivo", "nao_encontrado")
+    statuses = ("forte", "forte_ressalva", "provavel", "conflito", "ambiguo", "inconclusivo", "nao_encontrado", "empenho")
     out = {"consultados": 0, "em_revisao": 0, **{k: 0 for k in statuses}}
     for r in records:
         s = r.get("sof")
         if not s:
             continue
         out["consultados"] += 1
-        key = s.get("status") if s.get("v") == 3 and s.get("status") in statuses else "em_revisao"
+        key = s.get("status") if s.get("v") == SOF_MATCHER_VERSION and s.get("status") in statuses else "em_revisao"
         out[key] += 1
     out["classes_exibidas"] = list(approved)
     out["exibidos"] = sum(out[k] for k in approved)

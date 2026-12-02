@@ -164,18 +164,51 @@ def approval(metrics: dict) -> dict:
     return out
 
 
-def load(val_dir: Path):
+def parse_brl(value: str):
+    v = (value or "").strip().replace(".", "").replace(",", ".")
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def reclassify(entry: dict, row: dict) -> dict:
+    """Answer of the current matcher version for a sampled contract, from the stored SOF candidates.
+
+    Reviewers name the true SOF record among the candidates, so their verdicts do not depend on the
+    matcher version; only the algorithm's answer is recomputed. The candidates themselves are covered by
+    the SHA-256 commitment of the sealed results file."""
+    record = {"numero": row.get("numero_contrato_pncp"), "orgao": row.get("orgao"), "unidade": row.get("unidade"),
+              "valor_global": parse_brl(row.get("valor_global"))}
+    items = entry.get("candidatos") or []
+    if pagamentos.is_empenho(record):
+        status, chosen = "empenho", None
+    elif not items:
+        status, chosen = "nao_encontrado", None
+    else:
+        status, chosen, _ = pagamentos.classify(items, record)
+    out = dict(entry, status=status, codigo_escolhido=chosen.get("codContrato") if chosen else None,
+               versao_cruzamento=pagamentos.SOF_VERSION, status_no_sorteio=entry.get("status"))
+    if not chosen:
+        out.pop("codigo_escolhido")
+    return out
+
+
+def load(val_dir: Path, current_version: bool = True):
     algo = []
     for name in RESULTS:
         if (val_dir / name).exists():
             algo += json.loads((val_dir / name).read_text(encoding="utf-8"))
-    truth = {}
+    truth, rows = {}, {}
     for sample, name in SHEETS.items():
         path = val_dir / name
         if path.exists():
             with path.open(encoding="utf-8-sig", newline="") as f:
                 for row in csv.DictReader(f, delimiter=";"):
                     truth[(sample, row["id"])] = truth_of(row.get("codigo_sof_correto"))
+                    rows[(sample, row["id"])] = row
+    if current_version:
+        algo = [reclassify(e, rows[(e["amostra"], e["id"])]) if (e["amostra"], e["id"]) in rows else e for e in algo]
     for e in algo:
         e["julgamento"] = judge(e, truth.get((e["amostra"], e["id"]), "pendente"))
         e["peso"] = e.get("peso") or 1.0
@@ -195,6 +228,7 @@ def compute(val_dir: Path) -> dict:
                 c["errados"] += e["julgamento"] == "errado"
                 c["perdidos"] += e["julgamento"] == "perdeu"
     metrics["criterios"] = approval(metrics)
+    metrics["versao_cruzamento_avaliada"] = pagamentos.SOF_VERSION
     metrics["politica_atual"] = collect.sof_display_policy()
     return metrics
 

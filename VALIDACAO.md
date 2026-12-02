@@ -25,9 +25,9 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 | P5 | Nome de pessoa física em texto livre (objeto, termos) | aberto | O campo `fornecedor` omite pessoas físicas desde a primeira coleta. A barreira não detecta nomes | Medir na revisão das amostras (coluna `observacao`); decidir uma regra e registrá-la aqui |
 | P6 | Outros dados pessoais em texto livre | implementado | Barreira e scrubber cobrem, desde 2026-12-02: RG e outros documentos, e-mail de provedor pessoal, celular, dados bancários e PIX, endereço introduzido por "residente e domiciliado". Telefone fixo gera alerta, não bloqueio (seção 3.2). 0 achados na base atual | Medição nas amostras confirma que não há exposição não detectada |
 | L1 | Registro do incidente e orientação jurídica | aberto | Registro técnico na seção 4.6 | Orientação jurídica obtida e decisão sobre comunicação registrada |
-| I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v3 (seção 3.1); testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria | Critérios A1, A2 e A3 (seção 5.6) cumpridos para cada classe exibida |
+| I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v4 (seção 3.1), que corrige um defeito de leitura de números da v3 encontrado na triagem das amostras; testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria e o caso real que a v3 errou | Critérios A1, A2 e A3 (seção 5.6) cumpridos para cada classe exibida |
 | I2 | Exibição de valores do SOF | implementado | `coletor/politica_sof.json` vazio; valores de classes não aprovadas também ficam fora dos dados abertos | Só muda por commit que cite a entrada de aprovação na seção 6 |
-| I3 | Validação por amostragem | aberto | R (300), D (100) e F (320, tamanho fixado antes de qualquer veredito) sorteadas; revisão pendente | Amostras revisadas e métricas registradas na seção 6 |
+| I3 | Validação por amostragem | aberto | R (300) e D (100) sorteadas e reavaliadas com a v4; F da v3 descartada; nova F (320) sorteada com a v4; revisão pendente | Amostras revisadas e métricas registradas na seção 6 |
 | I4 | Material restrito da validação | implementado | Planilhas, respostas do algoritmo e vereditos fora do repositório público; compromissos SHA-256 publicados; rodadas novas gravam só o pacote cifrado (seção 5.4) | — |
 
 Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, I1, I2, I3.
@@ -46,15 +46,18 @@ Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, 
 | 2026-12-02 | "Pause collection, cancel old-code run, add independent privacy release gate" | Coleta pausada; barreira de privacidade independente; CPFs sem rótulo, parcialmente mascarados e com rótulo "C.P.F."; dados regenerados | Segunda auditoria externa |
 | 2026-12-02 | "SOF identity matcher v3, display policy gated on validation, sampling tools" | Cruzamento v3 (o número do contrato decide; o valor nunca supera número contraditório); política de exibição vazia até a validação; ferramentas de amostragem e métricas | Segunda auditoria externa |
 | 2026-12-02 | "Ledger: fill in commit id" (mensagem incompleta) | IDs de recursos do GitHub isentos só no contexto da própria URL; `README.md` e `VALIDACAO.md` varridos; hashes do código nas amostras | Falso positivo: o ID de uma execução do Actions citada neste ledger passa no dígito verificador de CPF |
+| 2026-12-02 | "SOF matcher v4: full contract-number comparison and commitment-note class" | Número do contrato comparado por inteiro (sequencial e ano, em qualquer ordem); notas de empenho viram a classe `empenho`, sem valores atribuídos e sem consulta; métricas reavaliam R e D com a versão vigente; F da v3 descartada | A v3 lia só o primeiro grupo de dígitos: "2024/6903 - IG" e "2024/6715 - IG" viravam o mesmo número (um caso `forte` falso em F) e "2024NE085952" virava "contrato 2024" |
 | 2026-12-02 | "Privacy gate: personal data beyond CPFs; restricted validation material; 99% criterion" | Barreira e scrubber ampliados (seção 3.2); isenção de IDs do GitHub restrita à URL e ao texto do link para a mesma URL; relatórios mostram só o formato do achado; material restrito fora do repositório e lacrado; critério de 99%; amostra F | Terceira auditoria externa |
 
 ---
 
 ## 3. Regras vigentes
 
-### 3.1 Cruzamento PNCP × SOF (versão 3)
+### 3.1 Cruzamento PNCP × SOF (versão 4)
 
 **Chave de busca:** ano do contrato + número do processo, só com dígitos + CNPJ. Ela devolve **candidatos**.
+
+**Número do contrato:** lido por inteiro, como sequencial e ano, em qualquer ordem ("015/2026", "02419-2025-PE", "2024/6903 - IG"). Dois números são iguais quando os sequenciais coincidem e os anos, se houver nos dois, também. Um número de nota de empenho ("2024NE085952") não é comparável a um número de contrato.
 
 **Classificação:** registros com empenho totalmente anulado são descartados antes da comparação, e valores de registros diferentes nunca são somados.
 
@@ -67,6 +70,7 @@ Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, 
 | `conflito` | O número no SOF contradiz o do PNCP (um valor coincidente não muda isso) | não |
 | `inconclusivo` | Sem número nem valor que confirmem | não |
 | `nao_encontrado` | Nenhum candidato | não |
+| `empenho` | O registro do PNCP é uma nota de empenho, não um contrato. O SOF responde por contrato, então nenhum valor é atribuído e não há consulta (hipótese H9) | não |
 
 **Exibição:** apenas as classes listadas em `coletor/politica_sof.json`. Hoje a lista está vazia.
 
@@ -100,6 +104,8 @@ Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, 
 | H4 | Registros com empenho totalmente anulado são sobras de recadastramento | Amostra D, estrato `multiplos_registros` |
 | H5 | A comparação de órgão por palavras não gera incompatibilidades falsas | Casos `conflito`/`inconclusivo` cujo verdadeiro registro tenha sido rejeitado só pelo órgão |
 | H6 | A limpeza de dados pessoais não apaga CNPJ, número de processo SEI, valores, datas nem telefones e e-mails institucionais | `coletor/test_privacy_gate.py` (implementado e passando) |
+| H8 | **Consórcios.** Quando o contrato é assinado por um consórcio, o CNPJ informado no PNCP pode ser o de uma consorciada, e a chave de busca não encontra o registro do SOF | Achado em 2 casos da triagem de R (Subprefeitura Casa Verde). Medir na revisão: casos `nao_encontrado` cujo documento indique consórcio |
+| H9 | **Notas de empenho publicadas como contratos.** 52,9% dos contratos elegíveis (10.375, quase todos do Fundo Municipal de Saúde) têm número de nota de empenho; um contrato do SOF pode corresponder a várias delas | Classe `empenho` sem atribuição (v4). Para atribuir pagamentos, seria preciso consultar empenhos no SOF, não contratos. **Ainda não iniciada** |
 | H7 | **Expansão de cobertura por evidência documental complementar.** Documentos independentes (Diário Oficial, SEI, Portal da Transparência) permitem confirmar parte das correspondências `provavel`, pelo número do contrato e pelo vínculo com o processo, sem reduzir a precisão exigida | População: contratos `provavel`. Métrica: aumento da cobertura de correspondências verificadas. Controle: comparação com a regra atual. Restrição: não promover `provavel` a `forte` sem evidência nova. **Ainda não iniciada** |
 
 ### 4.2 Evidência anterior à amostragem
@@ -170,11 +176,11 @@ Registro técnico, mantido também em cumprimento ao dever de registro de incide
 
 ### 5.1 Congelamento
 
-A revisão vale para a versão 3 do cruzamento, identificada nos resumos públicos (`validacao/amostras.json`, `validacao/amostra_forte.json`) pelo SHA-256 dos arquivos que decidem a classificação: `pagamentos.py` e `politica_sof.json`.
+A revisão vale para a versão 4 do cruzamento, identificada nos resumos públicos pelo SHA-256 dos arquivos que decidem a classificação: `pagamentos.py` e `politica_sof.json`.
 
 - **Por que o hash e não o commit:** o hash continua verificável depois de uma reescrita do histórico, que muda os identificadores dos commits.
-- **R e D:** também registraram o hash de `collect.py`, que depois mudou só na limpeza de dados pessoais; `pagamentos.py` e `politica_sof.json` continuam idênticos.
-- **Mudanças nas regras:** qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, que precisam de novo sorteio, com nova semente.
+- **R e D:** foram sorteadas com a v3. A amostra não depende da classificação em R e só parcialmente em D, e o revisor aponta o registro verdadeiro entre os candidatos. Por isso os vereditos valem para qualquer versão: as métricas recalculam a resposta da versão vigente a partir dos candidatos guardados (`coletor/validacao_metricas.py`, função `reclassify`), que estão cobertos pelo compromisso SHA-256.
+- **Mudanças nas regras:** qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, e as amostras definidas pela classe (F) precisam de novo sorteio, com nova semente. Foi o que aconteceu na passagem da v3 para a v4.
 
 ### 5.2 Amostra representativa (R)
 
@@ -205,6 +211,8 @@ Uso: só análise de erros. Nunca entra nas estimativas de R.
 - **Sorteio:** contratos elegíveis fora de R e D são examinados numa ordem aleatória definida pela semente (SHA-256 de `semente|F|id`); os primeiros 320 classificados como `forte` formam a amostra. Isso equivale a uma amostra aleatória simples da classe, tal como classificada na data da consulta, o que mantém o modelo binomial do critério A1.
 - **Uso:** critério A1 da classe `forte`. Métricas relatadas separadamente de R e D.
 - **Semente:** registrada na seção 6 antes da execução.
+- **Notas de empenho** são puladas sem consulta, porque nunca podem ser `forte`; isso não altera a distribuição da amostra.
+- **Primeira F (v3)** descartada antes de qualquer veredito, por causa do defeito da v3; resumo e pacote cifrado guardados em `validacao/descartadas/`.
 
 ### 5.4 Material restrito e revisão cega
 
@@ -236,11 +244,13 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in validacao/lacrado/NOME.tgz.
 | `revisor`, `data_revisao` | Quem revisou e quando |
 | `observacao` | Dados pessoais em texto livre (P5), divergências e explicações |
 
+**IA na revisão.** Anotações feitas por IA não contam como veredito. Uma triagem por IA só vale com confirmação humana linha a linha no documento citado, com o campo `revisor` indicando isso.
+
 **Cegueira.** O arquivo de respostas do algoritmo deve ficar com alguém que não revisa (por exemplo, o auditor) até o fim da revisão. Na amostra F o revisor sabe que todos os casos são `forte`, mas não sabe qual candidato foi escolhido.
 
 ### 5.5 Métricas (`coletor/validacao_metricas.py`, executado sobre a pasta restrita)
 
-Calculadas separadamente para R, D e F:
+Calculadas separadamente para R, D e F, sempre com a resposta da versão vigente do cruzamento (recalculada a partir dos candidatos guardados):
 
 - **Precisão por classe** e **atribuição errada**, com limite superior unilateral de 95% (Clopper-Pearson exato). Também o mesmo limite contando os indeterminados como erros (análise de sensibilidade).
 - **Cobertura:** proporção com registro escolhido; em R, também ponderada.
@@ -295,6 +305,10 @@ O script informa os critérios, mas **não altera a política**. A aprovação �
 | 2026-12-02 | Semente da amostra F registrada antes do sorteio: `fiscaliza-sp-validacao-v3-forte-1` (tamanho fixado: 320) | — |
 | 2026-12-02 | **Amostra F sorteada:** 320/320 contratos `forte`, depois de examinar 794 contratos elegíveis fora de R e D; 0 erros de consulta. Situação dos examinados: `forte` 320 (40,3%), `provavel` 224 (28,2%), `nao_encontrado` 123, `inconclusivo` 106, `conflito` 19, `forte_ressalva` 2. Hashes do código congelado iguais aos de R e D. Material restrito publicado só cifrado; aberto fora do repositório, com os compromissos SHA-256 conferidos | [execução do sorteio F](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46923366261), `validacao/amostra_forte.json`, `validacao/lacrado/` |
 | 2026-12-02 | Planilhas de R, D e F entregues ao responsável fora do repositório; respostas do algoritmo entregues como arquivos lacrados, a serem guardados por quem não revisa | — |
+| 2026-12-02 | **Triagem por IA (ChatGPT) das 720 linhas, feita pelo responsável:** 715 linhas marcadas `indeterminado` só a partir da própria planilha, sem documento; 11 com documento oficial. Não usada como veredito. Achados úteis: consórcios (H8) e códigos do SOF repetidos entre linhas. Destes, 11 são reaproveitamento do código em anos diferentes, e 2 são um contrato do SOF ligado a várias notas de empenho (H9) | planilhas guardadas fora do repositório |
+| 2026-12-02 | **Defeito da v3 encontrado ao investigar a triagem:** o número do contrato era lido só pelo primeiro grupo de dígitos. Na amostra F, 1 caso `forte` falso (Cultura, nº 2024/6903 no PNCP contra 2024/6715 no SOF, mesmo processo, empresa e valor). Corrigido na v4 | commit "SOF matcher v4: full contract-number comparison and commitment-note class" |
+| 2026-12-02 | **Reavaliação com a v4 das 720 linhas sorteadas:** 516 sem mudança; 200 passam a `empenho` (R 142, D 58); em R, 3 conflitos falsos da v3 viram `forte`; em F, o caso acima vira `conflito`. Todas as mudanças se explicam pelos dois formatos de número. Em R, 82 dos 96 casos `provavel` eram notas de empenho | — |
+| 2026-12-02 | Primeira amostra F descartada antes de qualquer veredito; semente da nova F registrada antes do sorteio: `fiscaliza-sp-validacao-v4-forte-1` (tamanho fixado: 320) | `validacao/descartadas/` |
 | — | Revisão manual: *pendente* | — |
 
 ---
@@ -310,5 +324,6 @@ O script informa os critérios, mas **não altera a política**. A aprovação �
 - **Alcance das estimativas.** Valem para contratos elegíveis dos 11 órgãos monitorados.
 - **Órgão por palavras.** A compatibilidade de órgão é heurística (hipótese H5).
 - **Pouco material para aditamentos.** Só 25 contratos elegíveis tinham termos coletados.
+- **Notas de empenho sem pagamentos.** Mais da metade da base (sobretudo a Saúde) não terá valores do SOF até que a hipótese H9 seja resolvida.
 - **Alcance da barreira.** Ela não detecta nomes de pessoas (P5) nem endereços sem as expressões introdutórias; telefone fixo é só alerta.
 - **Cópias de terceiros.** Clones, downloads, feeds e caches externos não são apagados pela reescrita do histórico.

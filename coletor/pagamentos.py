@@ -117,7 +117,7 @@ def eligible(r: dict) -> bool:
     return len(r.get("cnpj", "")) == 14 and len(collect.digits(r.get("processo"))) >= 10
 
 
-SOF_VERSION = 3
+SOF_VERSION = 4  # 3 read only the first digit group of the contract number (see VALIDACAO.md)
 ORG_STOPWORDS = {"secretaria", "municipal", "municipio", "prefeitura", "pmsp", "sao", "paulo", "fundo",
                  "das", "dos", "para", "com"}
 
@@ -132,21 +132,48 @@ def alive(it: dict) -> bool:
     return (it.get("valEmpenhadoLiquido") or 0) > 0 or (it.get("valPago") or 0) > 0 or not it.get("valTotalEmpenhado")
 
 
+EMPENHO = re.compile(r"(?<!\d)((?:19|20)\d{2})\s*NE\s*0*(\d+)", re.I)  # nota de empenho: 2024NE085952
+MAX_YEAR = dt.date.today().year + 1
+
+
+def _is_year(group: str) -> bool:
+    return len(group) == 4 and 2000 <= int(group) <= MAX_YEAR
+
+
 def number_parts(value):
-    """('015/2026-SMTUR' -> (15, 2026)); ('00038' -> (38, None)); None when there is no number."""
-    groups = re.findall(r"\d+", str(value or ""))
+    """Contract number as (kind, sequence, year); None when there is no number.
+
+    '015/2026-SMTUR' -> ('contrato', 15, 2026)    '00038' -> ('contrato', 38, None)
+    '2024/6903 - IG' -> ('contrato', 6903, 2024)  (year first: the sequence is the next group)
+    '2024NE085952'   -> ('empenho', 85952, 2024)  (a commitment note, not a contract)
+    Version 3 kept only the first digit group, so a leading year was read as the contract number."""
+    text = str(value or "")
+    ne = EMPENHO.search(text)
+    if ne:
+        return "empenho", int(ne.group(2)), int(ne.group(1))
+    groups = re.findall(r"\d+", text)
     if not groups:
         return None
-    year = next((int(g) for g in groups[1:] if len(g) == 4 and 1990 <= int(g) <= 2100), None)
-    return int(groups[0]), year
+    later_years = [g for g in groups[1:] if _is_year(g)]
+    if later_years:                                   # 015/2026, 08/SMPED/2026, 02419-2025-PE
+        return "contrato", int(groups[0]), int(later_years[-1])
+    if len(groups) > 1 and _is_year(groups[0]):       # 2024/6903 - IG
+        return "contrato", int(groups[1]), int(groups[0])
+    return "contrato", int(groups[0]), None
+
+
+def is_empenho(r: dict) -> bool:
+    """PNCP records whose 'contract' number is a nota de empenho; the SOF answers per contract (hypothesis H9)."""
+    parts = number_parts(r.get("numero"))
+    return bool(parts) and parts[0] == "empenho"
 
 
 def number_relation(it: dict, r: dict) -> str:
     """'igual' | 'diferente' | 'indisponivel' between SOF numOriginalContrato and PNCP contract number."""
     a, b = number_parts(it.get("numOriginalContrato")), number_parts(r.get("numero"))
-    if not a or not b:
+    if not a or not b or a[0] != b[0]:  # a commitment note and a contract number are not comparable
         return "indisponivel"
-    if a[0] != b[0] or (a[1] and b[1] and a[1] != b[1]):
+    if a[1] != b[1] or (a[2] and b[2] and a[2] != b[2]):
         return "diferente"
     return "igual"
 
@@ -178,7 +205,11 @@ def classify(items: list, r: dict):
                       overrides a contradictory identifier)
       ambiguo         more than one candidate fits
       inconclusivo    a single candidate without number agreement and without value agreement
+      empenho         the PNCP record is a nota de empenho, not a contract: contract-level SOF amounts
+                      are never attributed to it (hypothesis H9)
     """
+    if is_empenho(r):
+        return "empenho", None, []
     base = r.get("valor_global") if isinstance(r.get("valor_global"), (int, float)) else r.get("valor_inicial")
     pool = [it for it in items if alive(it)] or list(items)
     ev = [{"item": it, "numero": number_relation(it, r), "valor": near(it.get("valPrincipal"), base),
@@ -230,6 +261,8 @@ def fetch_candidates(sof: Sof, r: dict):
 
 
 def lookup(sof: Sof, r: dict, when: str) -> dict:
+    if is_empenho(r):  # nothing to look up: the SOF /contratos answer is never attributed to a commitment note
+        return {"v": SOF_VERSION, "status": "empenho", "em": when}
     year, items = fetch_candidates(sof, r)
     if not items:
         return {"v": SOF_VERSION, "status": "nao_encontrado", "em": when}
@@ -261,7 +294,7 @@ def plan(records: list, today: dt.date, approved=()) -> list:
 def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | None, clock=time.monotonic,
         approved=()) -> dict:
     stats = {"consultados": 0, "forte": 0, "forte_ressalva": 0, "provavel": 0, "conflito": 0, "ambiguo": 0,
-             "inconclusivo": 0, "nao_encontrado": 0, "erros": 0}
+             "inconclusivo": 0, "nao_encontrado": 0, "empenho": 0, "erros": 0}
     when = today.isoformat()
     for r in plan(records, today, approved)[:limit]:
         if (deadline is not None and clock() >= deadline) or sof.unavailable:

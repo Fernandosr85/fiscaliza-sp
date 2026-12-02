@@ -189,11 +189,11 @@
   const scrubName = v => scrubCpf(String(v ?? '').replace(/\s*\b\d{11}\b/g, '')).trim();
   // Payments are shown only for match classes approved in VALIDACAO.md (listed by the collector in
   // DB.pagamentos_exibidos, from coletor/politica_sof.json) and only when the record carries the amounts.
-  const sofOk = r => !!(r.sof && r.sof.v === 3 && (DB.pagamentos_exibidos || []).includes(r.sof.status) && typeof r.sof.pago === 'number');
+  const sofOk = r => !!(r.sof && r.sof.v === 4 && (DB.pagamentos_exibidos || []).includes(r.sof.status) && typeof r.sof.pago === 'number');
   const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;
   function sofState(r) {
     const s = r.sof;
-    if (!s || s.v !== 3) return ['Em consulta', 'cruzamento com o SOF em andamento'];
+    if (!s || s.v !== 4) return ['Em consulta', 'cruzamento com o SOF em andamento'];
     const T = {
       nao_encontrado: ['Não localizado', `sem registro no SOF para este processo e empresa (consulta em ${dateBR(s.em)})`],
       forte: ['Em validação', 'há um registro no SOF com o mesmo número de contrato; os valores serão exibidos depois que este tipo de correspondência for aprovado na validação por amostragem'],
@@ -202,6 +202,7 @@
       conflito: ['Não atribuído', 'o registro do SOF para este processo e empresa tem outro número de contrato; nenhum valor é atribuído'],
       ambiguo: ['Em validação', `${s.registros} registros no SOF poderiam corresponder a este contrato; nenhum valor é atribuído`],
       inconclusivo: ['Em validação', 'o registro do SOF não tem número nem valor que confirmem a correspondência'],
+      empenho: ['Não se aplica', 'este registro do PNCP é uma nota de empenho, não um contrato; o SOF informa pagamentos por contrato, então nenhum valor é atribuído'],
     };
     return T[s.status] || ['Em consulta', ''];
   }

@@ -69,7 +69,7 @@ Python 3.10+, apenas biblioteca padrão. Abrir o `index.html` direto do disco n�
 
 ## Pagamentos (SOF da Prefeitura)
 
-Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https://apilib.prefeitura.sp.gov.br/store/) (`GET /contratos`) pela chave **ano do contrato + número do processo só com dígitos + CNPJ da empresa**. Essa chave encontra **candidatos**, não uma identidade garantida: um mesmo processo pode gerar vários contratos com a mesma empresa (lotes, recadastramentos). A identidade é decidida pelo **número do contrato**; o valor só serve como evidência adicional e **nunca supera um número contraditório**. Registros com empenho totalmente anulado são descartados antes da comparação, e valores de registros diferentes **nunca são somados**.
+Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https://apilib.prefeitura.sp.gov.br/store/) (`GET /contratos`) pela chave **ano do contrato + número do processo só com dígitos + CNPJ da empresa**. Essa chave encontra **candidatos**, não uma identidade garantida: um mesmo processo pode gerar vários contratos com a mesma empresa (lotes, recadastramentos). A identidade é decidida pelo **número do contrato**, lido por inteiro (sequencial e ano, em qualquer ordem); o valor só serve como evidência adicional e **nunca supera um número contraditório**. Registros com empenho totalmente anulado são descartados antes da comparação, e valores de registros diferentes **nunca são somados**.
 
 | Situação (`sof.status`) | Regra | Registro escolhido? |
 | --- | --- | --- |
@@ -80,6 +80,7 @@ Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https:
 | `conflito` | o número do contrato no SOF contradiz o do PNCP (mesmo que o valor coincida) | não |
 | `inconclusivo` | sem número nem valor que confirmem a correspondência | não |
 | `nao_encontrado` | nenhum registro para a chave | não |
+| `empenho` | o registro do PNCP é uma nota de empenho (número como `2024NE085952`), não um contrato; nenhum valor do SOF é atribuído | não |
 
 **Classificar não é exibir.** Os valores (empenhado, liquidado, pago) só são publicados, no site e nos dados abertos, para as situações listadas em [`coletor/politica_sof.json`](coletor/politica_sof.json). A lista começa **vazia**: uma situação só entra nela depois de aprovada na conferência manual por amostragem descrita em [`VALIDACAO.md`](VALIDACAO.md). Para as demais, o site mostra "Em validação", "Não atribuído" ou "Não localizado", e os dados abertos trazem só a situação e as relações de cada candidato (número, órgão, valor: igual ou diferente), sem valores.
 
