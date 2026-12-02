@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Attach payment data from São Paulo's SOF (API-SOF v4) to PNCP contracts.
 
-Matching key, validated against real records: contract year + process number
-(digits only) + supplier CNPJ on GET /contratos. When the SOF holds more than
-one record for the same key, amounts are summed and the count is kept.
+Candidate key, validated against real records: contract year + process number
+(digits only) + supplier CNPJ on GET /contratos. A key can return several SOF
+contracts (lots, re-registrations), so a payment is attributed only when exactly
+one candidate agrees with the PNCP contract (principal value or contract number).
+Amounts are never summed across candidates; ambiguous cases keep the candidate
+list for review and show no paid amount.
 
 Credentials (GitHub secrets): SOF_CONSUMER_KEY + SOF_CONSUMER_SECRET
 (OAuth2 client_credentials). Without them the script exits doing nothing.
@@ -112,20 +115,62 @@ def eligible(r: dict) -> bool:
     return len(r.get("cnpj", "")) == 14 and len(collect.digits(r.get("processo"))) >= 10
 
 
-def summarize(items: list, year: str, when: str) -> dict:
-    out = {k: 0.0 for k in AMOUNTS.values()}
-    for it in items:
+SOF_VERSION = 2
+
+
+def near(a, b) -> bool:
+    return (isinstance(a, (int, float)) and isinstance(b, (int, float))
+            and abs(a - b) <= max(1.0, 0.005 * abs(b)))
+
+
+def alive(it: dict) -> bool:
+    """False for SOF records whose commitments were fully cancelled (typical re-registration leftovers)."""
+    return (it.get("valEmpenhadoLiquido") or 0) > 0 or (it.get("valPago") or 0) > 0 or not it.get("valTotalEmpenhado")
+
+
+def same_number(it: dict, r: dict) -> bool:
+    a = collect.digits(it.get("numOriginalContrato")).lstrip("0")
+    b = collect.digits(r.get("numero")).lstrip("0")
+    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
+def classify(items: list, r: dict):
+    """Return (status, chosen item or None). Amounts are never summed across SOF records.
+
+    confirmado:  exactly one SOF record can be the contract (value or number agrees)
+    divergente:  a single SOF record exists but neither its principal nor its number agrees
+    ambiguo:     several SOF records could be the contract; nothing is attributed
+    """
+    base = r.get("valor_global") if isinstance(r.get("valor_global"), (int, float)) else r.get("valor_inicial")
+    if len(items) == 1:
+        it = items[0]
+        return ("confirmado", it) if near(it.get("valPrincipal"), base) or same_number(it, r) else ("divergente", None)
+    pool = [it for it in items if near(it.get("valPrincipal"), base)]
+    pool = [it for it in pool if alive(it)] or pool
+    if len(pool) == 1:
+        return "confirmado", pool[0]
+    numbered = [it for it in (pool or items) if same_number(it, r)]
+    if len(numbered) == 1 and (not pool or numbered[0] in pool):
+        return "confirmado", numbered[0]
+    return "ambiguo", None
+
+
+def summarize(items: list, year: str, when: str, r: dict | None = None) -> dict:
+    status, it = classify(items, r or {})
+    out = {"v": SOF_VERSION, "status": status, "em": when, "ano": int(year), "registros": len(items)}
+    if it is not None:
         for src, dst in AMOUNTS.items():
             v = it.get(src)
-            if isinstance(v, (int, float)):
-                out[dst] += v
-    out = {k: round(v, 2) for k, v in out.items()}
-    numbers = [str(it.get("numOriginalContrato")).strip() for it in items if it.get("numOriginalContrato")]
-    out.update(registros=len(items), ano=int(year), em=when,
-               codigos=sorted({it.get("codContrato") for it in items if it.get("codContrato") is not None}),
-               numero=numbers[0] if numbers else "",
-               modalidade=next((it.get("txtDescricaoModalidade") for it in items if it.get("txtDescricaoModalidade")), ""))
-    return collect.compact(out)
+            out[dst] = round(float(v), 2) if isinstance(v, (int, float)) else 0.0
+        out["codigo"] = it.get("codContrato")
+        out["numero"] = str(it.get("numOriginalContrato") or "").strip()
+        out["modalidade"] = it.get("txtDescricaoModalidade") or ""
+    else:
+        out["candidatos"] = [collect.compact({"codigo": c.get("codContrato"),
+                                              "numero": str(c.get("numOriginalContrato") or "").strip(),
+                                              "principal": c.get("valPrincipal"), "pago": c.get("valPago")})
+                             for c in items[:5]]
+    return collect.compact(out) | ({k: out[k] for k in ("pago", "liquidado", "empenhado") if k in out})
 
 
 def lookup(sof: Sof, r: dict, when: str) -> dict:
@@ -133,16 +178,16 @@ def lookup(sof: Sof, r: dict, when: str) -> dict:
     for year in candidate_years(r):
         items = contract_list(sof.get("/contratos", {"anoContrato": year, "numProcesso": proc, "numCpfCnpj": cnpj}))
         if items:
-            return summarize(items, year, when)
-    return {"nao_encontrado": True, "em": when}
+            return summarize(items, year, when, r)
+    return {"v": SOF_VERSION, "status": "nao_encontrado", "em": when}
 
 
 def due(r: dict, today: dt.date) -> bool:
     s = r.get("sof")
-    if not s:
+    if not s or s.get("v") != SOF_VERSION:  # never checked, or checked by the old summing matcher
         return True
     age = (today - dt.date.fromisoformat(s["em"])).days
-    if s.get("nao_encontrado"):
+    if s.get("status") != "confirmado":
         return age >= RETRY_NOT_FOUND_DAYS
     end = max([r.get("fim") or ""] + [t.get("fim") or "" for t in r.get("termos") or []])
     running = not end or end >= (today - dt.timedelta(days=90)).isoformat()
@@ -151,13 +196,14 @@ def due(r: dict, today: dt.date) -> bool:
 
 def plan(records: list, today: dt.date) -> list:
     todo = [r for r in records if eligible(r) and due(r, today)]
-    never = sorted((r for r in todo if "sof" not in r), key=lambda r: r.get("publicacao", ""), reverse=True)
-    stale = sorted((r for r in todo if "sof" in r), key=lambda r: r["sof"]["em"])
+    never = sorted((r for r in todo if (r.get("sof") or {}).get("v") != SOF_VERSION),
+                   key=lambda r: r.get("publicacao", ""), reverse=True)
+    stale = sorted((r for r in todo if (r.get("sof") or {}).get("v") == SOF_VERSION), key=lambda r: r["sof"]["em"])
     return never + stale
 
 
 def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | None, clock=time.monotonic) -> dict:
-    stats = {"consultados": 0, "encontrados": 0, "nao_encontrados": 0, "erros": 0}
+    stats = {"consultados": 0, "confirmado": 0, "ambiguo": 0, "divergente": 0, "nao_encontrado": 0, "erros": 0}
     when = today.isoformat()
     for r in plan(records, today)[:limit]:
         if (deadline is not None and clock() >= deadline) or sof.unavailable:
@@ -169,7 +215,7 @@ def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | N
             log(f"  {r['id']}: {exc}")
             continue
         stats["consultados"] += 1
-        stats["nao_encontrados" if r["sof"].get("nao_encontrado") else "encontrados"] += 1
+        stats[r["sof"]["status"]] += 1
         if stats["consultados"] % 200 == 0:
             log(f"SOF: {stats}")
     return stats

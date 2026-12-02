@@ -178,11 +178,29 @@
     const b = baseValue(r), a = amendedValue(r);
     return typeof b === 'number' && b > 0 && typeof a === 'number' ? (a - b) / b : null;
   }
-  const sofOk = r => !!(r.sof && !r.sof.nao_encontrado);
+  // Defence in depth: the collector already removes CPFs; never display one even if a source slips.
+  const CPF_LABELLED = /CPF[\s:nº°.\-\/]*\d[\d.\-\/]{6,16}\d/gi;
+  const CPF_FORMATTED = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g;
+  const scrubCpf = v => String(v ?? '').replace(CPF_LABELLED, 'CPF [omitido]').replace(CPF_FORMATTED, '[CPF omitido]');
+  const scrubName = v => scrubCpf(v).replace(/\s*\b\d{11}\b/g, '').trim();
+  // Payments are shown only for an unambiguous SOF match (matcher v2).
+  const sofOk = r => !!(r.sof && r.sof.v === 2 && r.sof.status === 'confirmado');
   const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;
+  function sofState(r) {
+    const s = r.sof;
+    if (!s || s.v !== 2) return ['Em consulta', 'cruzamento com o SOF em andamento'];
+    if (s.status === 'nao_encontrado') return ['Não localizado', `sem registro no SOF para este processo e empresa (consulta em ${dateBR(s.em)})`];
+    if (s.status === 'ambiguo') return ['Em validação', `${s.registros} registros no SOF para o mesmo processo e empresa; nenhum valor é atribuído até haver correspondência inequívoca`];
+    if (s.status === 'divergente') return ['Em validação', 'há um registro no SOF, mas valor e número não coincidem com o PNCP; valor não exibido'];
+    return ['Em consulta', ''];
+  }
   const fmtPct = x => (x * 100).toLocaleString('pt-BR', { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + '%';
   function prepare(data) {
     for (const r of data.registros) {
+      if (r.objeto) r.objeto = scrubCpf(r.objeto);
+      if (r.info) r.info = scrubCpf(r.info);
+      if (r.fornecedor) r.fornecedor = scrubName(r.fornecedor);
+      for (const t of r.termos || []) { if (t.objeto) t.objeto = scrubCpf(t.objeto); if (t.fornecedor) t.fornecedor = scrubName(t.fornecedor); }
       const termos = r.termos || [];
       r._i = {
         num: pad(norm([r.numero, r.id, r.processo, digits(r.processo), r.compra].join(' '))),
@@ -430,20 +448,20 @@
   const fact = (label, value, extra) => h('div', null, h('small', { text: label }), h('strong', { text: value || 'Não informado' }), extra || null);
   function publicSupplier(x) {
     const kind = String(x.tipoPessoa || '').toUpperCase(), ni = digits(x.niFornecedor), name = String(x.nomeRazaoSocialFornecedor || '').trim();
-    if (kind === 'PJ' || (!kind && ni.length === 14)) return [name, ni.length === 14 ? ni : ''];
-    if (kind === 'PE') return [name, ''];
+    if (kind === 'PJ' || (!kind && ni.length === 14)) return [scrubName(name), ni.length === 14 ? ni : ''];
+    if (kind === 'PE') return [scrubName(name), ''];
     return name || ni ? ['Pessoa física (identificação omitida)', ''] : ['', ''];
   }
   const day = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(0, 10) : '';
   function liveTermo(t) {
     const [fornecedor, cnpj] = publicSupplier(t);
-    return { numero: t.numeroTermoContrato, tipo: t.tipoTermoContratoNome || 'Termo', objeto: t.objetoTermoContrato || t.informativoObservacao,
+    return { numero: t.numeroTermoContrato, tipo: t.tipoTermoContratoNome || 'Termo', objeto: scrubCpf(t.objetoTermoContrato || t.informativoObservacao),
       assinatura: day(t.dataAssinatura), fim: day(t.dataVigenciaFim), valor_global: typeof t.valorGlobal === 'number' ? t.valorGlobal : undefined,
       valor_acrescido: typeof t.valorAcrescido === 'number' ? t.valorAcrescido : undefined, prazo_dias: t.prazoAditadoDias || undefined, fornecedor, cnpj };
   }
   function liveArquivo(a) {
     const url = String(a.url || a.uri || '');
-    return url.startsWith('https://pncp.gov.br/') ? { titulo: a.titulo || 'Documento', tipo: a.tipoDocumentoNome, data: day(a.dataPublicacaoPncp), url } : null;
+    return url.startsWith('https://pncp.gov.br/') ? { titulo: scrubCpf(a.titulo) || 'Documento', tipo: a.tipoDocumentoNome, data: day(a.dataPublicacaoPncp), url } : null;
   }
   async function fetchLive(r, kind) {
     const m = /^(\d{14})-2-(\d+)\/(\d{4})$/.exec(r.id);
@@ -541,14 +559,13 @@
         h('div', { class: 'kpi' }, h('small', { text: 'Valor global original' }), h('strong', { text: brlShort(original) }), h('em', { text: brl(original) })),
         h('div', { class: 'kpi' }, h('small', { text: 'Valor atualizado' }), h('strong', { text: brlShort(atual) }),
           h('em', { text: hasAmendValue ? 'conforme último termo publicado' : 'sem termo que altere o valor' })),
-        h('div', { class: 'kpi' + (pct > 0.005 ? ' up' : '') }, h('small', { text: 'Variação por termos aditivos' }),
+        h('div', { class: 'kpi' }, h('small', { text: 'Variação por termos aditivos' }),
           h('strong', { text: pct === null ? '—' : (pct > 0 ? '+' : '') + (pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' }),
-          h('em', { text: pct === null ? (r.detalhes_em ? 'nenhum termo com valor publicado' : 'aditivos ainda não verificados') : pct > 0.25 ? 'acima de 25%: veja os termos e o processo' : 'em relação ao valor global original' })),
+          h('em', { text: pct === null ? (r.detalhes_em ? 'nenhum termo com valor publicado' : 'aditivos ainda não verificados') : 'em relação ao valor global original; veja o tipo de cada termo abaixo' })),
         sofOk(r)
           ? h('div', { class: 'kpi' }, h('small', { text: 'Valor pago (SOF)' }), h('strong', { text: brlShort(r.sof.pago) }),
               h('em', { text: pctPaid(r) !== null ? `${fmtPct(pctPaid(r))} do valor contratado` : brl(r.sof.pago) }))
-          : h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: r.sof ? 'Não localizado' : 'Em consulta' }),
-              h('em', { text: r.sof ? `sem registro no SOF (consulta em ${dateBR(r.sof.em)})` : 'cruzamento com o SOF em andamento' }))),
+          : h('div', { class: 'kpi' }, h('small', { text: 'Valor pago' }), h('strong', { text: sofState(r)[0] }), h('em', { text: sofState(r)[1] }))),
       progress,
       sofOk(r) ? (() => {
         const base = Math.max(r._v || 0, r.sof.empenhado || 0, r.sof.pago || 0) || 1;
@@ -561,13 +578,13 @@
             h('div', null, h('span', { text: 'Pago' }), h('div', { class: 'bar' }, seg(r.sof.pago, 'b-pago')), h('b', { text: brlShort(r.sof.pago) }))),
           h('p', { class: 'meta', text: 'Empenhado: valor reservado no orçamento. Liquidado: serviço ou entrega atestado pela Prefeitura. Pago: valor efetivamente transferido à empresa.' }),
           h('div', { class: 'facts' },
-            fact('Nº do contrato no SOF', r.sof.numero || (r.sof.codigos || []).join(', ')),
+            fact('Nº do contrato no SOF', r.sof.numero || String(r.sof.codigo || '')),
             fact('Aditamentos registrados no SOF', brl(r.sof.aditamentos)),
             fact('Reajustes registrados no SOF', brl(r.sof.reajustes)),
             fact('Empenhos anulados', brl(r.sof.anulado)),
-            fact('Registros no SOF', String(r.sof.registros || 1), r.sof.registros > 1 ? h('small', { text: 'valores somados' }) : null),
+            fact('Registros no SOF', String(r.sof.registros || 1), r.sof.registros > 1 ? h('small', { text: 'só o registro correspondente a este contrato é usado; os demais não são somados' }) : null),
             fact('Consultado em', dateBR(r.sof.em))),
-          h('p', { class: 'source-note', text: 'Fonte: Sistema de Orçamento e Finanças (SOF) da Prefeitura de São Paulo, via API-SOF, localizado pelo número do processo e CNPJ da empresa. Atualizado semanalmente para contratos em andamento.' }));
+          h('p', { class: 'source-note', text: 'Fonte: Sistema de Orçamento e Finanças (SOF) da Prefeitura de São Paulo, via API-SOF. O registro é localizado pelo processo e CNPJ da empresa e só é exibido quando corresponde a este contrato sem ambiguidade (mesmo valor ou mesmo número). Atualizado semanalmente para contratos em andamento.' }));
       })() : null,
       h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
         h('div', { class: 'facts' },
@@ -645,7 +662,8 @@
     }
     termos.sort((a, b) => b.d.localeCompare(a.d));
     const vencendo = pool.filter(r => r._s === 'active' && endOf(r) <= horizon).sort((a, b) => endOf(a).localeCompare(endOf(b)));
-    const acima = pool.filter(r => (pctAdd(r) ?? 0) > 0.25 + 1e-6).sort((a, b) => pctAdd(b) - pctAdd(a));
+    const acima = pool.filter(r => (pctAdd(r) ?? 0) > 0.005).sort((a, b) => pctAdd(b) - pctAdd(a));
+    const kinds = r => { const k = new Set(); for (const t of r.termos || []) for (const a of t.altera || []) k.add(a); return [...k]; };
     const detailed = pool.filter(r => r.detalhes_em).length;
     const sum = rows => rows.reduce((a, r) => a + (typeof r._v === 'number' ? r._v : 0), 0);
 
@@ -669,7 +687,7 @@
         h('div', { class: 'kpi' }, h('small', { text: 'Contratos publicados' }), h('strong', { text: novos.length.toLocaleString('pt-BR') }), h('em', { text: brlShort(sum(novos)) + ' contratados' })),
         h('div', { class: 'kpi' }, h('small', { text: 'Termos aditivos e apostilamentos' }), h('strong', { text: termos.length.toLocaleString('pt-BR') }), h('em', { text: `aditivos coletados em ${detailed.toLocaleString('pt-BR')} de ${pool.length.toLocaleString('pt-BR')} contratos` })),
         h('div', { class: 'kpi' }, h('small', { text: 'Vencem em até 90 dias' }), h('strong', { text: vencendo.length.toLocaleString('pt-BR') }), h('em', { text: 'podem ser prorrogados ou recontratados' })),
-        h('div', { class: 'kpi' + (acima.length ? ' up' : '') }, h('small', { text: 'Aditivos acima de +25%' }), h('strong', { text: acima.length.toLocaleString('pt-BR') }), h('em', { text: 'pontos para verificar' }))),
+        h('div', { class: 'kpi' }, h('small', { text: 'Contratos com valor alterado por termo' }), h('strong', { text: acima.length.toLocaleString('pt-BR') }), h('em', { text: 'entre os contratos já verificados' }))),
       h('div', { class: 'share' },
         h('a', { class: 'btn small', href: feedLink, text: org ? 'RSS deste órgão' : 'RSS de novos contratos' }),
         h('a', { class: 'btn small', href: 'data/aditivos.xml', text: 'RSS de termos aditivos' }),
@@ -682,9 +700,10 @@
           `${t.tipo || 'Termo'} ${t.numero || ''} em ${dateBR(d)}${t.objeto ? ': ' + shorten(readable(t.objeto), 90) : ''}`), 'Nenhum termo publicado no período entre os contratos já verificados.')),
       section('Contratos que vencem nos próximos 90 dias', 'Contratos vigentes com fim de prazo próximo. Fique atento a prorrogações, novas licitações ou contratações emergenciais para o mesmo serviço.',
         pagedList(vencendo, r => miniRow(r, 'vence ' + dateBR(endOf(r)), brlShort(r._v)), 'Nenhum contrato vence nos próximos 90 dias.')),
-      section('Termos aditivos que elevam o valor em mais de 25%',
-        `Compara o valor global do último termo publicado com o valor global original do contrato (só contratos com aditivos já verificados: ${detailed.toLocaleString('pt-BR')}). A Lei 14.133/2021 (art. 125) limita acréscimos de quantidade a 25% do valor inicial (50% em reforma de edifício ou equipamento). Mas prorrogações de serviços contínuos, reajustes e reequilíbrios também elevam o valor e não entram nesse limite. Por isso, esta lista indica pontos para verificar nos termos e no processo, e não irregularidades.`,
-        pagedList(acima, r => miniRow(r, '+' + (pctAdd(r) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%', `${brlShort(baseValue(r))} → ${brlShort(r._v)}`), 'Nenhum contrato verificado ultrapassa 25%.'))));
+      section('Maiores aumentos de valor registrados em termos aditivos',
+        `Compara o valor global do último termo publicado com o valor global original do contrato, entre os ${detailed.toLocaleString('pt-BR')} contratos com aditivos já verificados. Aumentos podem resultar de prorrogação de prazo, reajuste, reequilíbrio econômico-financeiro ou acréscimo de quantidades; o tipo declarado em cada termo aparece ao lado. Esta lista é descritiva e não indica irregularidade.`,
+        pagedList(acima, r => miniRow(r, '+' + (pctAdd(r) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%',
+          `${brlShort(baseValue(r))} → ${brlShort(r._v)}${kinds(r).length ? ' · termo altera: ' + kinds(r).join(', ') : ''}`), 'Nenhum contrato verificado teve o valor alterado por termo aditivo.'))));
     app.querySelector('h1').focus({ preventScroll: true });
   }
 
@@ -706,15 +725,16 @@
       h('p', { text: 'Diferentes secretarias e fundos municipais têm CNPJs próprios. Por isso, o coletor também procura diariamente novos órgãos do Executivo municipal de São Paulo nas publicações nacionais e os inclui automaticamente.' }),
       h('h2', { text: 'Como ler as informações' }),
       h('ul', null,
-        li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato. Empenhos, liquidações e pagamentos vêm do Sistema de Orçamento e Finanças (SOF) da Prefeitura, localizados pelo número do processo e pelo CNPJ da empresa. Quando o contrato não é localizado no SOF, o site informa isso em vez de estimar.'),
+        li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato. Empenhos, liquidações e pagamentos vêm do Sistema de Orçamento e Finanças (SOF) da Prefeitura. Quando o contrato não é localizado ou a correspondência não é inequívoca, o site informa isso em vez de estimar.'),
         li(h('b', { text: 'Vigência ' }), 'é calculada pelas datas publicadas, incluindo prorrogações por termo aditivo. Rescisões e suspensões só aparecem se publicadas.'),
         li(h('b', { text: 'Ausência não é prova. ' }), 'Se um contrato não aparece, ele pode não ter sido publicado no PNCP, ser anterior à obrigação de publicação ou pertencer a um órgão ainda não monitorado.'),
         li(h('b', { text: 'Busca por finalidade ' }), 'usa um vocabulário público de termos relacionados (por exemplo, “enchentes” também procura drenagem e galerias pluviais). Ela não interpreta a justificativa jurídica do contrato.'),
-        li(h('b', { text: 'Privacidade: ' }), 'fornecedores pessoas físicas nunca têm nome ou CPF republicados aqui.')),
+        li(h('b', { text: 'Privacidade: ' }), 'fornecedores pessoas físicas não têm nome nem CPF republicados, e números de CPF são removidos de todos os textos (inclusive de nomes de MEI e de descrições de objeto). Encontrou um dado pessoal? Peça a remoção pelo GitHub.'),
+        li(h('b', { text: 'Pagamentos: ' }), 'o valor pago só aparece quando um único registro do SOF corresponde ao contrato (mesmo valor ou mesmo número). Quando há mais de um candidato ou os dados divergem, o site mostra “Em validação” e não atribui valores.')),
       h('h2', { text: 'Etapas do projeto' }),
       h('ol', { class: 'roadmap' },
         h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
-        h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e aumentos acima de 25%, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
+        h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e maiores aumentos de valor por termo aditivo, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
         li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. (Iniciada: valores empenhados, liquidados e pagos de cada contrato, via SOF.)'),
         li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
       h('h2', { text: 'Como receber alertas' }),

@@ -135,6 +135,38 @@ def text(value) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
+# CPFs must never be republished (LGPD data minimisation), even when the source text contains them.
+CPF_LABELLED = re.compile(r"CPF[\s:nº°.\-/]*\d[\d.\-/]{6,16}\d", re.I)  # tolerant: sources mistype CPFs
+CPF_FORMATTED = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
+CPF_IN_NAME = re.compile(r"\s*\b\d{11}\b")  # MEI business names: "NOME DA PESSOA 12345678900"
+
+
+def scrub_cpf(value) -> str:
+    s = CPF_LABELLED.sub("CPF [omitido]", text(value))
+    return CPF_FORMATTED.sub("[CPF omitido]", s)
+
+
+def scrub_name(value) -> str:
+    return text(CPF_IN_NAME.sub("", scrub_cpf(value)))
+
+
+def sanitize_record(r: dict) -> dict:
+    """Idempotent privacy pass over every free-text field of a stored record."""
+    r = dict(r)
+    for k in ("objeto", "info"):
+        if r.get(k):
+            r[k] = scrub_cpf(r[k])
+    if r.get("fornecedor"):
+        r["fornecedor"] = scrub_name(r["fornecedor"])
+    if r.get("termos"):
+        r["termos"] = [dict(t, **({"objeto": scrub_cpf(t["objeto"])} if t.get("objeto") else {}),
+                            **({"fornecedor": scrub_name(t["fornecedor"])} if t.get("fornecedor") else {}))
+                       for t in r["termos"]]
+    if r.get("arquivos"):
+        r["arquivos"] = [dict(a, titulo=scrub_cpf(a.get("titulo"))) for a in r["arquivos"]]
+    return r
+
+
 def day(value) -> str:
     value = str(value or "")
     return value[:10] if re.match(r"\d{4}-\d{2}-\d{2}", value) else ""
@@ -165,9 +197,9 @@ def public_supplier(x: dict, name_key="nomeRazaoSocialFornecedor", id_key="niFor
     ni = digits(x.get(id_key))
     name = text(x.get(name_key))
     if kind == "PJ" or (not kind and len(ni) == 14):
-        return name, ni if len(ni) == 14 else ""
+        return scrub_name(name), ni if len(ni) == 14 else ""
     if kind == "PE":
-        return name, ""
+        return scrub_name(name), ""
     if name or ni:
         return "Pessoa física (identificação omitida)", ""
     return "", ""
@@ -208,8 +240,8 @@ def normalize_contract(x: dict) -> dict:
         municipio=text(unit.get("municipioNome")),
         fornecedor=supplier,
         cnpj=supplier_cnpj,
-        objeto=text(x.get("objetoContrato")),
-        info=text(x.get("informacaoComplementar")),
+        objeto=scrub_cpf(x.get("objetoContrato")),
+        info=scrub_cpf(x.get("informacaoComplementar")),
         categoria=text((x.get("categoriaProcesso") or {}).get("nome")),
         tipo=text((x.get("tipoContrato") or {}).get("nome")),
         valor_inicial=money(x.get("valorInicial")),
@@ -238,7 +270,7 @@ def normalize_amendment(t: dict) -> dict:
     return compact(dict(
         numero=text(t.get("numeroTermoContrato")),
         tipo=text(t.get("tipoTermoContratoNome")) or "Termo",
-        objeto=text(t.get("objetoTermoContrato") or t.get("informativoObservacao")),
+        objeto=scrub_cpf(t.get("objetoTermoContrato") or t.get("informativoObservacao")),
         assinatura=day(t.get("dataAssinatura")),
         publicacao=day(t.get("dataPublicacaoPncp")),
         fim=day(t.get("dataVigenciaFim")),
@@ -255,7 +287,7 @@ def normalize_file(a: dict) -> dict | None:
     url = str(a.get("url") or a.get("uri") or "")
     if not url.startswith("https://pncp.gov.br/"):
         return None
-    return compact(dict(titulo=text(a.get("titulo")) or "Documento",
+    return compact(dict(titulo=scrub_cpf(a.get("titulo")) or "Documento",
                         tipo=text(a.get("tipoDocumentoNome")),
                         data=day(a.get("dataPublicacaoPncp")),
                         url=url))
@@ -405,9 +437,37 @@ def needs_details(r: dict) -> bool:
     return r.get("detalhes_ref") != r.get("atualizacao_global") or "detalhes_em" not in r
 
 
+ROTATION_DAYS = 30
+
+
+def contract_end(r: dict) -> str:
+    return max([r.get("fim") or ""] + [t.get("fim") or "" for t in r.get("termos") or []])
+
+
+def stale_active(r: dict, today: dt.date) -> bool:
+    """Running contracts are re-read every ROTATION_DAYS: amendments and corrections to contracts
+    published long ago never reappear in the incremental publication-date window."""
+    if "detalhes_em" not in r or contract_end(r) < today.isoformat():
+        return False
+    return (today - dt.date.fromisoformat(r["detalhes_em"])).days >= ROTATION_DAYS
+
+
+def detail_queue(records, today: dt.date) -> list:
+    never = sort_records([r for r in records if needs_details(r)])
+    rotate = sorted((r for r in records if not needs_details(r) and stale_active(r, today)),
+                    key=lambda r: r["detalhes_em"])
+    return never + rotate
+
+
 def fetch_details(api: Api, record: dict, when: str) -> dict:
     cnpj, seq, year = parse_contract_id(record["id"])
     base = f"{API_PNCP}/orgaos/{cnpj}/contratos/{year}/{seq}"
+    current = api.get(base)  # picks up rectifications of the contract record itself
+    if isinstance(current, dict) and current.get("numeroControlePNCP") == record["id"]:
+        try:
+            record = {**record, **normalize_contract(current)}
+        except ValueError:
+            pass
     termos = api.get(f"{base}/termos")
     arquivos = api.get(f"{base}/arquivos")
     compra = None
@@ -530,7 +590,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
                   site_url: str, errors: list, generated: dt.datetime | None = None,
                   pending_windows: list | None = None):
     generated = generated or dt.datetime.now(dt.timezone.utc)
-    records = sort_records(records)
+    records = sort_records([sanitize_record(r) for r in records])
     org_names = {c: (v.get("nome") if isinstance(v, dict) else str(v)) for c, v in orgs.items()}
     dataset = {
         "versao": 2,
@@ -554,10 +614,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "orgaos_consultados": len(orgs),
         "contratos_por_orgao": per_org,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
-        "pagamentos_sof": {
-            "consultados": sum(1 for r in records if r.get("sof")),
-            "encontrados": sum(1 for r in records if r.get("sof") and not r["sof"].get("nao_encontrado")),
-        },
+        "pagamentos_sof": sof_coverage(records),
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
         "janelas_pendentes": pending_windows or [],
         "erros": errors,
@@ -579,6 +636,23 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
             f"Fiscaliza SP · {org_names.get(cnpj) or rows[0].get('orgao', cnpj)}",
             "Novos contratos deste órgão publicados no PNCP.", contract_items(rows, site_url), site_url, generated))
     return meta
+
+
+def sof_coverage(records) -> dict:
+    """Counts by SOF match status; entries from the old summing matcher count as 'em_revisao'."""
+    out = {"consultados": 0, "confirmados": 0, "ambiguos": 0, "divergentes": 0, "nao_encontrados": 0, "em_revisao": 0}
+    for r in records:
+        s = r.get("sof")
+        if not s:
+            continue
+        out["consultados"] += 1
+        if s.get("v") != 2:
+            out["em_revisao"] += 1
+        else:
+            key = {"confirmado": "confirmados", "ambiguo": "ambiguos", "divergente": "divergentes",
+                   "nao_encontrado": "nao_encontrados"}.get(s.get("status"), "em_revisao")
+            out[key] += 1
+    return out
 
 
 def load_dataset(path: Path) -> dict:
@@ -718,7 +792,7 @@ def main(argv=None, api: Api | None = None) -> int:
         errors.append(f"{len(failed)} janela(s) de publicação pendentes; serão repetidas na próxima execução")
 
     merged = merge(base, fresh)
-    pending = sort_records([r for r in merged.values() if needs_details(r)])[: max(a.max_detalhes, 0)]
+    pending = detail_queue(merged.values(), today_sp())[: max(a.max_detalhes, 0)]
     when = today_sp().isoformat()
     for i, r in enumerate(pending, 1):
         if api.out_of_time() or api.unavailable:

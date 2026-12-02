@@ -264,9 +264,45 @@ class CollectionTests(unittest.TestCase):
              lambda u, p: SAMPLE["detalhes"][LIMPEZA]["compra"]),
         ])
         d = collect.fetch_details(api, r, "2026-11-30")
-        self.assertEqual(len(api.calls), 3)
+        self.assertEqual(len(api.calls), 4)  # contract record (rectifications) + termos + arquivos + compra
         self.assertEqual(d["amparo"], "Lei 14.133/2021, Art. 28, I")
         self.assertEqual(d["detalhes_em"], "2026-11-30")
+
+
+class PrivacyAndRotationTests(unittest.TestCase):
+    def test_cpfs_never_published(self):
+        r = collect.normalize_contract(raw(
+            nomeRazaoSocialFornecedor="MARIA DA SILVA 12345678901",
+            objetoContrato="Contratação artística do Sr. João Souza - CPF: 123.456.789-01, para show; CPF 98765432100.",
+            informacaoComplementar="Representante: CPF nº 111.222.333-44; outro CPF: 22.333.444-55 e CPF 999.888.777/66"))
+        blob = json.dumps(r, ensure_ascii=False)
+        for cpf in ("12345678901", "123.456.789-01", "98765432100", "111.222.333-44", "22.333.444-55", "999.888.777/66"):
+            self.assertNotIn(cpf, blob)
+        self.assertEqual(r["fornecedor"], "MARIA DA SILVA")
+        self.assertIn("CPF [omitido]", r["objeto"])
+        self.assertIn("31206387000160", blob)  # company CNPJs are kept
+
+    def test_write_outputs_sanitizes_existing_base(self):
+        old = dict(collect.build_from_sample(SAMPLE)[1], fornecedor="JOSE PEREIRA 12345678901",
+                   objeto="Show do Sr. X - CPF: 123.456.789-01",
+                   termos=[{"numero": "1", "objeto": "CPF 12345678901", "fornecedor": "ANA 98765432100"}])
+        with tempfile.TemporaryDirectory() as d:
+            collect.write_outputs(Path(d), [old], {}, "pncp", {}, collect.DEFAULT_SITE_URL, [])
+            for name in ("contratos.json", "contratos.csv", "novos.xml", "aditivos.xml"):
+                body = (Path(d) / name).read_text(encoding="utf-8")
+                for cpf in ("12345678901", "123.456.789-01", "98765432100"):
+                    self.assertNotIn(cpf, body, name)
+
+    def test_running_contracts_rotate_after_30_days(self):
+        today = dt.date(2026, 12, 2)
+        base = dict(collect.build_from_sample(SAMPLE)[0])  # detailed, runs until 2029
+        self.assertFalse(collect.stale_active(base, today))   # checked 2026-11-30
+        old = dict(base, detalhes_em="2026-10-01")
+        self.assertTrue(collect.stale_active(old, today))
+        ended = dict(old, fim="2026-01-01", termos=[])
+        self.assertFalse(collect.stale_active(ended, today))
+        never = dict(base, id="x", detalhes_ref="other")
+        self.assertEqual([r["id"] for r in collect.detail_queue([old, never], today)], ["x", old["id"]])
 
 
 class OutputTests(unittest.TestCase):
