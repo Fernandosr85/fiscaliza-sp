@@ -111,8 +111,13 @@ def _blank(m) -> str:
     return " " * len(m.group())
 
 
+# SHA-1/SHA-256 digests and similar hex tokens contain long digit runs that can look like phone numbers or
+# CPFs; a run is ignored only inside a whole hex token of at least 32 characters.
+_HEX_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])")
+
+
 def _without_github_ids(s: str) -> str:
-    return _GITHUB_URL.sub(_blank, _GITHUB_LINK.sub(_blank, s))
+    return _HEX_TOKEN.sub(_blank, _GITHUB_URL.sub(_blank, _GITHUB_LINK.sub(_blank, s)))
 
 
 def _is_money(s: str, m) -> bool:

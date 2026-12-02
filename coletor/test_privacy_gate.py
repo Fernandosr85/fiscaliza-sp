@@ -80,6 +80,13 @@ class GateDetects(unittest.TestCase):
             p.write_text(f"Exemplo proibido: {CPF_FMT} e ana@gmail.com", encoding="utf-8")
             self.assertEqual(len(gate.scan_file(p)), 2)  # numbers and addresses still block in docs
 
+    def test_hex_digests_are_not_personal_data(self):
+        digest = "c3e51e9dca51198765432102c1b2a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3"  # 11 digits inside
+        self.assertEqual(len(digest), 64)
+        self.assertEqual(gate.scan_text(f"sha256;{digest}"), [])
+        self.assertEqual(kinds(f"tel 11987654322 sha256 {digest}"), ["celular"])   # outside the token still blocks
+        self.assertEqual(kinds("ref ab11987654322cd"), ["celular"])                  # short hex-like token: no exemption
+
     def test_report_never_contains_the_text(self):
         found = gate.scan_text("de ANA SILVA, CPF: ***. 123.456-**, e-mail ana@gmail.com")
         self.assertTrue(found)
