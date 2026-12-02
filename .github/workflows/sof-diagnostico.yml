@@ -1,0 +1,35 @@
+name: Testar API SOF (pagamentos)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sof-diagnostico
+  cancel-in-progress: false
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Consultar a API SOF com contratos do PNCP
+        env:
+          SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
+          SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
+          SOF_TOKEN: ${{ secrets.SOF_TOKEN }}
+        run: python coletor/sof_diagnostico.py
+      - name: Salvar resultado (somente dados públicos, sem credenciais)
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diagnostico/sof.json
+          git diff --cached --quiet || git commit -m "Diagnóstico da API SOF"
+          git pull --rebase -q origin main
+          git push
