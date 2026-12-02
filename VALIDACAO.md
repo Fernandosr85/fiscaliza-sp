@@ -19,7 +19,7 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 | ID | Item | Situação | Evidência | Critério de fechamento |
 | --- | --- | --- | --- | --- |
 | P1 | Dados pessoais nos arquivos publicados atualmente | implementado | Barreira independente (`coletor/privacy_gate.py`) ampliada em 2026-12-02 (seção 3.2): 0 achados bloqueantes na base atual, nos diagnósticos, no resumo da validação e na documentação. Roda nos testes, antes do commit da coleta, antes da publicação do site e nos sorteios de validação | P2 e P3 fechados; barreira ativa em todos os workflows que gravam no repositório |
-| P2 | Dados pessoais no histórico do Git | implementado (aguarda verificação final) | Reescrita aprovada pelo responsável em 2026-12-02, com as condições da terceira auditoria (seção 4.5) | Nova clonagem do GitHub com 0 achados em todo o histórico alcançável; pedido ao Suporte do GitHub aberto |
+| P2 | Dados pessoais no histórico do Git | implementado | Histórico reescrito em 2026-12-02 com `--force-with-lease`. Nova clonagem do GitHub: 0 achados nos 22 commits alcançáveis, conteúdo atual idêntico, testes passando (seção 6). Commits antigos ainda respondem por identificador direto | Pedido ao Suporte do GitHub aberto e atendido |
 | P3 | Cópias fora do Git | parcialmente fechado | 9 artefatos `github-pages` com dados pessoais excluídos em 2026-12-02 (seção 4.3). Restam referências residuais fora do controle do projeto | Suporte do GitHub acionado; registro do incidente completo (seção 4.6) |
 | P4 | Coletas rodando com código anterior às correções | fechado | Agendamento pausado em "Pause collection, cancel old-code run, add independent privacy release gate". A [execução da etapa 3](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176), construída com código anterior às correções, foi cancelada em 2026-12-02 antes de gravar | — |
 | P5 | Nome de pessoa física em texto livre (objeto, termos) | aberto | O campo `fornecedor` omite pessoas físicas desde a primeira coleta. A barreira não detecta nomes | Medir na revisão das amostras (coluna `observacao`); decidir uma regra e registrá-la aqui |
@@ -115,7 +115,7 @@ Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, 
 | Tags e releases | nenhuma |
 | Pull requests (`refs/pull/*`) | nenhum |
 | Forks | 0 |
-| Commits | 21 antes da limpeza; 10 continham dados pessoais em `data/` |
+| Commits | 22 antes da limpeza; 10 continham dados pessoais em `data/` |
 | Arquivos com achados | `data/contratos.json`, `data/contratos.csv`, `data/novos.xml`, `data/rss/46392114000125.xml` (Secretaria de Educação) |
 | Material restrito da validação | Planilhas com valores do SOF e respostas do algoritmo, públicos no repositório de 2026-12-02 15h23 UTC até a limpeza; removidos de todo o histórico |
 | Diagnósticos e amostra inicial | 0 achados em todas as versões |
@@ -289,8 +289,10 @@ O script informa os critérios, mas **não altera a política**. A aprovação �
 | 2026-12-02 | Terceira auditoria externa. O responsável aprovou: reescrita do histórico com condições; exclusão imediata dos artefatos; revisão cega com material restrito; critério de 99%; amostra F de tamanho fixo; H7; registro do incidente. Mantidos: agendamentos suspensos, pagamentos não publicados, sem divulgação ampla | — |
 | 2026-12-02 | 9 artefatos com dados pessoais excluídos | seção 4.3 |
 | 2026-12-02 | Barreira e scrubber ampliados; material restrito retirado do repositório; tamanho de F fixado em 320; critérios versão 2 | commit "Privacy gate: personal data beyond CPFs; restricted validation material; 99% criterion" |
-| — | Reescrita do histórico e verificação a partir de nova clonagem: *a registrar* | — |
-| — | Semente da amostra F: *a registrar antes do sorteio* | — |
+| 2026-12-02 16h10 UTC | **Histórico reescrito.** Push com `--force-with-lease` contra o identificador remoto conferido imediatamente antes, sem workflows ativos, só `refs/heads/main` no remoto e sem tags, PRs ou forks. Removidos de todos os commits: versões antigas de `data/`, planilhas e respostas da validação, identificadores de commits antigos no conteúdo dos arquivos e um ID de execução citado em prosa numa versão antiga deste ledger (falso positivo). Conteúdo atual idêntico (mesma árvore). 22 commits | commit "Restore sanitized data snapshot after history cleanup" |
+| 2026-12-02 | **Verificação pós-push em clone novo do GitHub:** 0 achados da barreira ampliada em todo o histórico alcançável; nenhum identificador antigo no conteúdo nem nas mensagens; nenhum material restrito em nenhum commit; testes passando; JSON, CSV e RSS atuais limpos; resumo público da validação sem valores do SOF; agendamento suspenso. CI da publicação: barreira sobre o site montado com 0 achados | — |
+| 2026-12-02 | **Resíduos:** commits antigos ainda respondem por identificador direto na API do GitHub, como a documentação prevê. Pedido de remoção ao Suporte do GitHub preparado, a cargo do responsável. 7 artefatos `github-pages` de commits antigos sem dados pessoais (só citam o identificador antigo nos metadados) expiram em até 1 dia. A correspondência entre identificadores antigos e novos está em registro privado | — |
+| 2026-12-02 | Semente da amostra F registrada antes do sorteio: `fiscaliza-sp-validacao-v3-forte-1` (tamanho fixado: 320) | — |
 | — | Revisão manual: *pendente* | — |
 
 ---
