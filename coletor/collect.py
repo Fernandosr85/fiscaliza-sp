@@ -22,6 +22,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 import sys
 import time
 import urllib.error
@@ -137,7 +138,7 @@ def text(value) -> str:
 
 # CPFs must never be republished (LGPD data minimisation), even when the source text contains them.
 # tolerant: sources mistype CPFs or publish them partially masked ("***.123.456-**")
-CPF_LABELLED = re.compile(r"C\.?\s?P\.?\s?F[\s:nº°o.\-/]*[\d*][\d.\-/* ]{5,18}[\d*]", re.I)
+CPF_LABELLED = re.compile(r"C\.?\s?P\.?\s?F[\s:nº°o.\-/]*[\d*xX•][\d.\-/*xX• ]{5,18}[\d*xX•]", re.I)
 CPF_FORMATTED = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
 CPF_IN_NAME = re.compile(r"\s*\b\d{11}\b")  # MEI business names: "NOME DA PESSOA 12345678900"
 # Unlabelled numbers, e.g. "da empresa NOME DA PESSOA 12345678901, CNPJ ...": masked when the CPF check
@@ -153,11 +154,51 @@ def cpf_checksum(digits_only: str) -> bool:
     return all(n[k] == (sum(n[i] * (k + 1 - i) for i in range(k)) * 10) % 11 % 10 for k in (9, 10))
 
 
+# Other personal data in free text (the independent gate in privacy_gate.py blocks the same categories).
+CPF_MASKED = re.compile(r"(?<!\w)[\d*xX•]{3}[.\s]{1,2}[\d*xX•]{3}[.\s]{1,2}[\d*xX•]{3}\s?-\s?[\d*xX•]{2}(?!\w)")
+DOC_LABELLED = re.compile(r"(\b(?:R\.?\s?G\.?(?=[\s:nº°.\-])|Registro\s+Geral|C[ée]dula\s+de\s+Identidade|Carteira\s+de\s+"
+                          r"Identidade|PIS|PASEP|NIS|NIT|CNH|T[íi]tulo\s+de\s+Eleitor|Passaporte)(?![A-Za-z]))[\s:nº°o.\-/]*"
+                          r"((?:[A-Za-z]{2})?\d[\d.\-/xX ]{3,18}[\dxX])", re.I)
+PERSONAL_EMAIL = re.compile(r"[\w.%+-]+@(?:gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|bol|uol|terra|"
+                            r"ig|globo|globomail|protonmail|proton|zipmail)\.(?:com\.br|com|me)\b", re.I)
+MOBILE = re.compile(r"(?<!\d)(?:\(\s?[1-9][1-9]\s?\)\s?|[1-9][1-9][\s.-]?)9\d{4}[\s.-]?\d{4}(?!\d)")
+BANK = re.compile(r"\bag[êe]ncia\b[^\n]{0,20}?\d{3,5}[^\n]{0,50}?\bconta\b[^\n]{0,25}?\d[\d.\-]{3,}", re.I)
+PIX = re.compile(r"\bchave\s+pix\b(?!\s*\[)[\s:]*[^\s,;]*", re.I)
+ADDRESS_INTRO = re.compile(r"\b(?:residente\s+e\s+domiciliad[oa]|(?:residente|domiciliad[oa])\s+(?:na|no|à|a|em)\s+"
+                           r"(?:rua|r\.|av\.?|avenida|travessa|alameda|estrada|praça|rodovia)\b)(?!\s*\[)", re.I)
+ADDRESS_END = re.compile(r",\s*(?:portador|inscrit|CPF|C\.P\.F|RG|neste|doravante|denominad)|;|\n", re.I)
+
+
+def _ascii_digits(s: str) -> str:
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in s)
+
+
+def _scrub_address(s: str) -> str:
+    out, pos = [], 0
+    for m in ADDRESS_INTRO.finditer(s):
+        if m.start() < pos:
+            continue
+        end = ADDRESS_END.search(s, m.end())
+        stop = min(end.start() if end else len(s), m.end() + 160)
+        out.append(s[pos:m.start()] + "residente [endereço omitido]")
+        pos = stop
+    return "".join(out) + s[pos:]
+
+
 def scrub_cpf(value) -> str:
-    s = CPF_LABELLED.sub("CPF [omitido]", text(value))
+    """Remove CPFs and other personal identifiers from free text (name kept for the existing call sites)."""
+    s = CPF_LABELLED.sub("CPF [omitido]", _ascii_digits(text(value)))
     s = CPF_FORMATTED.sub("[CPF omitido]", s)
+    s = CPF_MASKED.sub(lambda m: "[CPF omitido]" if re.search(r"\d", m.group()) and re.search(r"[*xX•]", m.group())
+                       else m.group(), s)
     s = CPF_GROUPED_ANY.sub(lambda m: "[CPF omitido]" if cpf_checksum(re.sub(r"\D", "", m.group())) else m.group(), s)
-    return CPF_BARE.sub(lambda m: "[nº omitido]" if cpf_checksum(m.group()) else m.group(), s)
+    s = CPF_BARE.sub(lambda m: "[nº omitido]" if cpf_checksum(m.group()) else m.group(), s)
+    s = DOC_LABELLED.sub(lambda m: m.group(1) + " [omitido]" if len(re.sub(r"\D", "", m.group(2))) >= 5 else m.group(), s)
+    s = PERSONAL_EMAIL.sub("[e-mail omitido]", s)
+    s = MOBILE.sub("[telefone omitido]", s)
+    s = BANK.sub("[dados bancários omitidos]", s)
+    s = PIX.sub("chave PIX [omitida]", s)
+    return _scrub_address(s)
 
 
 def scrub_name(value) -> str:

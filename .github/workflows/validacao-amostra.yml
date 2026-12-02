@@ -1,16 +1,23 @@
 name: Montar amostras de validação (PNCP × SOF)
 
-# Manual only. Draws the representative sample (300 contracts, stratified by agency) and the hard-case
-# sample (100 contracts), runs the frozen matcher on them and commits blind review sheets to validacao/.
+# Manual only. Draws a validation sample, runs the frozen matcher on it and commits:
+#   - the public summary (seed, design, sampled ids, SHA-256 commitments) to validacao/
+#   - the restricted material (blind review sheets with SOF amounts, matcher answers) only encrypted,
+#     to validacao/lacrado/, with validacao/chave_publica.pem (RSA-OAEP wrapping a random AES-256 key).
 # Protocol and approval criteria: VALIDACAO.md.
 
 on:
   workflow_dispatch:
     inputs:
+      tipo:
+        description: "rd = representativa (300) + difícil (100); forte = extensão de tamanho fixo da classe forte (320)"
+        required: true
+        default: "forte"
+        type: choice
+        options: [forte, rd]
       semente:
         description: "Semente pública do sorteio (registre-a no VALIDACAO.md antes de rodar)"
         required: true
-        default: "fiscaliza-sp-validacao-v3-1"
 
 permissions:
   contents: write
@@ -22,29 +29,47 @@ concurrency:
 jobs:
   amostras:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 80
+    env:
+      TIPO: ${{ inputs.tipo }}
+      SEMENTE: ${{ inputs.semente }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Conferir semente
+        run: |
+          [[ "$SEMENTE" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Semente deve ter só letras, números, ponto, hífen ou sublinhado." >&2; exit 1; }
       - name: Testes
         run: python -m unittest discover -s coletor -q
       - name: Sortear e consultar o SOF
         env:
           SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
           SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}
-          SEMENTE: ${{ inputs.semente }}
-        run: python coletor/validacao_amostra.py --semente "$SEMENTE" --tempo-max 60
-      - name: Barreira de privacidade
-        run: python coletor/privacy_gate.py validacao
-      - name: Salvar amostras (somente dados públicos, sem credenciais)
+        run: python coletor/validacao_amostra.py --tipo "$TIPO" --semente "$SEMENTE" --restrito "$RUNNER_TEMP/restrito" --tempo-max 60
+      - name: Barreira de privacidade (resumo público e material restrito)
+        run: python coletor/privacy_gate.py validacao "$RUNNER_TEMP/restrito"
+      - name: Lacrar o material restrito
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p validacao/lacrado
+          name="validacao/lacrado/${TIPO}-${SEMENTE}"
+          tar -czf "$RUNNER_TEMP/restrito.tgz" -C "$RUNNER_TEMP/restrito" .
+          openssl rand -hex 32 > "$RUNNER_TEMP/k.txt"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$RUNNER_TEMP/restrito.tgz" \
+            -out "${name}.tgz.enc" -pass "file:$RUNNER_TEMP/k.txt"
+          openssl pkeyutl -encrypt -pubin -inkey validacao/chave_publica.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/k.txt" -out "${name}.key.enc"
+          shred -u "$RUNNER_TEMP/k.txt" "$RUNNER_TEMP/restrito.tgz"
+          rm -r "$RUNNER_TEMP/restrito"
+      - name: Salvar (resumo público e pacote cifrado)
         run: |
           git config user.name "fiscaliza-sp-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add validacao/
-          git diff --cached --quiet || git commit -m "Validation samples (seed: ${SEMENTE})"
+          git add validacao/*.json validacao/lacrado/
+          git diff --cached --quiet || git commit -m "Validation sample ${TIPO} (seed: ${SEMENTE})"
           git pull --rebase -q origin "${GITHUB_REF_NAME}"
           git push
-        env:
-          SEMENTE: ${{ inputs.semente }}

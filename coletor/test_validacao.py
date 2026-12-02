@@ -15,9 +15,9 @@ from test_pagamentos import RECORD, TURISMO, FakeSof  # noqa: E402
 SIZES = {"a": 9652, "b": 6062, "c": 2922, "d": 246, "e": 210, "f": 179, "g": 123, "h": 75, "i": 68, "j": 60, "k": 32}
 
 
-def population():
+def population(big=400):
     recs = []
-    for org, n in (("o1", 400), ("o2", 120), ("o3", 15), ("o4", 6)):
+    for org, n in (("o1", big), ("o2", 120), ("o3", 15), ("o4", 6)):
         for i in range(n):
             recs.append(dict(RECORD, id=f"{org}-{i}", orgao_cnpj=org, numero=f"{i % 40 + 1:03d}/2026",
                              processo=f"6076.2026/{i:07d}-{i % 10}",
@@ -66,72 +66,137 @@ class AllocationTests(unittest.TestCase):
 
 
 def build_samples(d, max_lookups=5000):
-    out = Path(d)
+    """Returns (public folder, restricted folder, summary)."""
+    pub, res = Path(d) / "publico", Path(d) / "restrito"
     old_size, va.SIZE_R = va.SIZE_R, 60
     try:
-        summary = va.build(population(), fake_sof(), "seed", "2026-12-02", max_lookups, None, out_dir=out,
-                           snapshot={"commit": "abc"})
+        summary = va.build(population(), fake_sof(), "seed", "2026-12-02", max_lookups, None, out_dir=pub,
+                           snapshot={"base_gerada_em": "x"}, restricted_dir=res)
     finally:
         va.SIZE_R = old_size
-    return out, summary
+    return pub, res, summary
+
+
+def review(res, verdict):
+    """Fill every restricted sheet's codigo_sof_correto with verdict(algorithm entry)."""
+    algo = {}
+    for name in vm.RESULTS:
+        if (res / name).exists():
+            algo.update({(e["amostra"], e["id"]): e for e in json.loads((res / name).read_text(encoding="utf-8"))})
+    for sample, name in vm.SHEETS.items():
+        path = res / name
+        if not path.exists():
+            continue
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f, delimiter=";"))
+        for row in rows:
+            row["codigo_sof_correto"] = verdict(algo[(sample, row["id"])])
+        if rows:
+            with path.open("w", encoding="utf-8-sig", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), delimiter=";")
+                w.writeheader()
+                w.writerows(rows)
 
 
 class BuildTests(unittest.TestCase):
-    build = staticmethod(build_samples)
-
-    def test_samples_are_disjoint_blind_and_private(self):
+    def test_samples_are_disjoint_blind_and_restricted(self):
         with tempfile.TemporaryDirectory() as d:
-            out, summary = self.build(d)
-            algo = json.loads((out / "resultado_algoritmo.json").read_text(encoding="utf-8"))
+            pub, res, summary = build_samples(d)
+            algo = json.loads((res / "resultado_algoritmo.json").read_text(encoding="utf-8"))
             r_ids = {e["id"] for e in algo if e["amostra"] == "R"}
             d_ids = {e["id"] for e in algo if e["amostra"] == "D"}
             self.assertFalse(r_ids & d_ids)
             self.assertNotIn("pf", r_ids | d_ids)
-            header = (out / "revisao_representativa.csv").read_text(encoding="utf-8-sig").splitlines()[0].split(";")
+            header = (res / "revisao_representativa.csv").read_text(encoding="utf-8-sig").splitlines()[0].split(";")
             for hidden in ("status", "codigo_escolhido", "evidencia", "categorias"):
                 self.assertNotIn(hidden, header)
             self.assertIn("codigo_sof_correto", header)
-            self.assertEqual(privacy_gate.main([str(out)]), 0)
-            self.assertEqual(summary["commit"], "abc")
+            # the public folder holds only the summary: no SOF amounts, no algorithm answers
+            self.assertEqual(sorted(x.name for x in pub.iterdir()), ["amostras.json"])
+            public = (pub / "amostras.json").read_text(encoding="utf-8")
+            for leaked in ("valPago", "valPrincipal", "forte", "codigo_escolhido"):
+                self.assertNotIn(leaked, public)
+            self.assertEqual(set(summary["ids"]["R"]), r_ids)
+            for name, digest in summary["compromissos_sha256"].items():
+                self.assertEqual(va.sha256_file(res / name), digest)
+            self.assertEqual(privacy_gate.main([str(pub), str(res)]), 0)
             self.assertGreater(summary["dificil"]["obtido"]["multiplos_registros"], 0)
             self.assertGreater(summary["dificil"]["obtido"]["antigo"], 0)
 
-    def test_reviewed_sheets_are_never_overwritten(self):
+    def test_reviewed_or_registered_draws_are_never_redone(self):
         with tempfile.TemporaryDirectory() as d:
-            out, _ = build_samples(d)
-            self.assertEqual(va.reviewed_rows(out), 0)
-            MetricsTests()._review(out, lambda e: "nenhum")
-            before = (out / "revisao_dificil.csv").read_bytes()
-            self.assertGreater(va.reviewed_rows(out), 0)
-            self.assertEqual(va.main(["--semente", "x", "--saida", d], sof=fake_sof()), 3)
-            self.assertEqual((out / "revisao_dificil.csv").read_bytes(), before)
+            pub, res, _ = build_samples(d)
+            review(res, lambda e: "nenhum")
+            before = (res / "revisao_dificil.csv").read_bytes()
+            self.assertGreater(va.reviewed_rows(res), 0)
+            args = ["--semente", "x", "--saida", str(pub), "--restrito", str(res)]
+            self.assertEqual(va.main(args, sof=fake_sof()), 3)
+            self.assertEqual((res / "revisao_dificil.csv").read_bytes(), before)
 
-    def test_main_records_code_hashes(self):
+    def test_restricted_folder_must_be_outside_the_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            args = ["--semente", "x", "--saida", d, "--restrito", str(va.ROOT / "validacao" / "x")]
+            self.assertEqual(va.main(args, sof=fake_sof()), 4)
+
+    def test_main_records_code_hashes_not_commit_ids(self):
         with tempfile.TemporaryDirectory() as d:
             data = Path(d) / "contratos.json"
             data.write_text(json.dumps({"modo": "pncp", "gerado_em": "x", "registros": population()}), encoding="utf-8")
             old_size, va.SIZE_R = va.SIZE_R, 60
             try:
-                va.main(["--semente", "s", "--dados", str(data), "--saida", d, "--tempo-max", "0"], sof=fake_sof())
+                va.main(["--semente", "s", "--dados", str(data), "--saida", str(Path(d) / "p"),
+                         "--restrito", str(Path(d) / "r"), "--tempo-max", "0"], sof=fake_sof())
             finally:
                 va.SIZE_R = old_size
-            summary = json.loads((Path(d) / "amostras.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(summary["sha256_codigo"]["pagamentos.py"]), 64)
+            summary = json.loads((Path(d) / "p" / "amostras.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(summary["sha256_codigo"]), ["pagamentos.py", "politica_sof.json"])
+            self.assertNotIn("commit", summary)
 
     def test_budget_exhaustion_is_reported_not_hidden(self):
         with tempfile.TemporaryDirectory() as d:
-            _, summary = self.build(d, max_lookups=20)
+            _, _, summary = build_samples(d, max_lookups=20)
             self.assertLess(summary["representativa"]["tamanho_obtido"], 60)
             self.assertTrue(summary["representativa"]["nao_consultados"])
             self.assertTrue(summary["dificil"]["faltaram"])
 
 
+class ForteExtensionTests(unittest.TestCase):
+    def build(self, d, size=25, seed="f", max_lookups=5000):
+        pub, res, rd = build_samples(d)
+        exclude = set(rd["ids"]["R"]) | set(rd["ids"]["D"])
+        summary = va.build_forte(population(), fake_sof(), seed, "2026-12-02", size, exclude, max_lookups, None,
+                                 out_dir=pub, snapshot={}, restricted_dir=res)
+        return pub, res, rd, summary
+
+    def test_fixed_size_only_forte_and_outside_r_and_d(self):
+        with tempfile.TemporaryDirectory() as d:
+            pub, res, rd, summary = self.build(d)
+            algo = json.loads((res / "resultado_algoritmo_forte.json").read_text(encoding="utf-8"))
+            self.assertEqual((summary["tamanho_fixado"], summary["tamanho_obtido"], len(algo)), (25, 25, 25))
+            self.assertTrue(all(e["status"] == "forte" and e["amostra"] == "F" for e in algo))
+            self.assertFalse({e["id"] for e in algo} & (set(rd["ids"]["R"]) | set(rd["ids"]["D"])))
+            self.assertGreater(sum(summary["triados_por_situacao"].values()), 25)  # other classes were screened out
+            self.assertEqual(va.sha256_file(res / "revisao_forte.csv"), summary["compromissos_sha256"]["revisao_forte.csv"])
+            self.assertNotIn("valPago", (pub / "amostra_forte.json").read_text(encoding="utf-8"))
+
+    def test_draw_is_deterministic(self):
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            self.assertEqual(self.build(d1)[3]["ids"], self.build(d2)[3]["ids"])
+
+    def test_shortfall_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            summary = self.build(d, size=25, max_lookups=10)[3]
+            self.assertLess(summary["tamanho_obtido"], 25)
+
+
 class MetricsTests(unittest.TestCase):
     def test_upper_bound(self):
         self.assertAlmostEqual(vm.upper_bound(0, 6), 1 - 0.05 ** (1 / 6), places=6)
+        self.assertLessEqual(vm.upper_bound(0, 299), 0.01)
+        self.assertGreater(vm.upper_bound(0, 298), 0.01)
+        self.assertLessEqual(vm.upper_bound(1, 473), 0.01)
+        self.assertGreater(vm.upper_bound(1, 472), 0.01)
         self.assertLessEqual(vm.upper_bound(0, 149), 0.02)
-        self.assertGreater(vm.upper_bound(0, 148), 0.02)
-        self.assertGreater(vm.upper_bound(1, 200), 0.02)
         self.assertIsNone(vm.upper_bound(0, 0))
 
     def test_judge(self):
@@ -147,54 +212,52 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(vm.truth_of("Nenhum"), "nenhum")
 
     def test_approval_rule(self):
-        def metrics(r_cases, r_wrong, d_wrong=0, undetermined=0):
-            ok = r_cases - r_wrong - undetermined
-            r = {"casos": r_cases, "errados": r_wrong, "indeterminados": undetermined, "pendentes": 0,
-                 "limite_superior_95_atribuicao_errada": vm.upper_bound(r_wrong, ok + r_wrong)}
-            return {"R": {"por_classe": {"forte": r}}, "D": {"por_classe": {"forte": {"errados": d_wrong, "pendentes": 0}}}}
-        self.assertTrue(vm.approval(metrics(160, 0))["forte"]["atende"])
-        self.assertFalse(vm.approval(metrics(140, 0))["forte"]["atende"])        # too few cases
-        self.assertFalse(vm.approval(metrics(160, 1))["forte"]["atende"])        # one error needs ~236 cases
-        self.assertTrue(vm.approval(metrics(240, 1))["forte"]["atende"])
-        self.assertFalse(vm.approval(metrics(160, 0, d_wrong=1))["forte"]["atende"])
-        self.assertFalse(vm.approval(metrics(200, 0, undetermined=25))["forte"]["atende"])
-        self.assertFalse(vm.approval(metrics(160, 0))["provavel"]["atende"])     # no cases at all
-
-    def _review(self, out, verdict):
-        for name in vm.SHEETS.values():
-            path = out / name
-            with path.open(encoding="utf-8-sig", newline="") as f:
-                rows = list(csv.DictReader(f, delimiter=";"))
-            algo = {e["id"]: e for e in json.loads((out / "resultado_algoritmo.json").read_text(encoding="utf-8"))}
-            for row in rows:
-                row["codigo_sof_correto"] = verdict(algo[row["id"]])
-            with path.open("w", encoding="utf-8-sig", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), delimiter=";")
-                w.writeheader()
-                w.writerows(rows)
+        def m(f_cases=320, f_wrong=0, f_und=0, d_wrong=0, r_wrong=0):
+            ok = f_cases - f_wrong - f_und
+            f = {"casos": f_cases, "errados": f_wrong, "indeterminados": f_und, "pendentes": 0,
+                 "limite_superior_95_atribuicao_errada": vm.upper_bound(f_wrong, ok + f_wrong)}
+            return {"F": {"por_classe": {"forte": f}},
+                    "D": {"por_classe": {"forte": {"errados": d_wrong, "pendentes": 0}}},
+                    "R": {"por_classe": {"forte": {"errados": r_wrong, "pendentes": 0}}}}
+        self.assertTrue(vm.approval(m())["forte"]["atende"])
+        self.assertTrue(vm.approval(m(f_und=21))["forte"]["atende"])     # 299 decided, zero errors
+        self.assertFalse(vm.approval(m(f_und=22))["forte"]["atende"])    # 298 decided: bound above 1%
+        self.assertFalse(vm.approval(m(f_wrong=1))["forte"]["atende"])   # one error needs ~473 cases
+        self.assertFalse(vm.approval(m(d_wrong=1))["forte"]["atende"])
+        self.assertFalse(vm.approval(m(r_wrong=1))["forte"]["atende"])
+        motives = " ".join(vm.approval(m())["provavel"]["motivos"])
+        self.assertIn("sem amostra de tamanho fixo", motives)          # no fixed-size sample for the class
 
     def test_metrics_are_separate_and_criteria_follow_the_errors(self):
         with tempfile.TemporaryDirectory() as d:
-            out, _ = build_samples(d)
-            m = vm.compute(out)
+            pub, res, _ = build_samples(d)
+            m = vm.compute(res)
+            self.assertEqual(sorted(k for k in m if len(k) == 1), ["D", "R"])
             self.assertEqual(m["R"]["pendentes"], m["R"]["contratos"])
             self.assertFalse(m["criterios"]["forte"]["atende"])
-            # Every chosen record confirmed by the reviewer: still not approved, because fewer than 149 cases.
-            self._review(out, lambda e: str(e.get("codigo_escolhido") or "nenhum"))
-            m = vm.compute(out)
+            review(res, lambda e: str(e.get("codigo_escolhido") or "nenhum"))
+            m = vm.compute(res)
             self.assertEqual((m["R"]["pendentes"], m["D"]["pendentes"]), (0, 0))
             self.assertEqual(m["R"]["por_classe"]["forte"]["errados"], 0)
-            self.assertEqual(m["R"]["contratos"] + m["D"]["contratos"],
-                             len(json.loads((out / "resultado_algoritmo.json").read_text(encoding="utf-8"))))
-            self.assertIn("A1", " ".join(m["criterios"]["forte"]["motivos"]))
-            # One wrong attribution in the hard sample blocks the class regardless of R.
-            first_d = next(e for e in json.loads((out / "resultado_algoritmo.json").read_text(encoding="utf-8"))
+            self.assertIn("A1", " ".join(m["criterios"]["forte"]["motivos"]))  # no F sample yet
+            first_d = next(e for e in json.loads((res / "resultado_algoritmo.json").read_text(encoding="utf-8"))
                            if e["amostra"] == "D" and e.get("codigo_escolhido") is not None)
-            self._review(out, lambda e: "nenhum" if e["id"] == first_d["id"] else str(e.get("codigo_escolhido") or "nenhum"))
-            m = vm.compute(out)
+            review(res, lambda e: "nenhum" if e["id"] == first_d["id"] and e["amostra"] == "D"
+                   else str(e.get("codigo_escolhido") or "nenhum"))
+            m = vm.compute(res)
             self.assertEqual(m["D"]["por_classe"][first_d["status"]]["errados"], 1)
             self.assertIn("A2", " ".join(m["criterios"][first_d["status"]]["motivos"]))
             self.assertEqual(m["politica_atual"], [])
+
+    def test_forte_passes_only_with_a_clean_fixed_sample(self):
+        with tempfile.TemporaryDirectory() as d:
+            pub, res, rd = build_samples(d)
+            va.build_forte(population(1500), fake_sof(), "f", "2026-12-02", 320, set(rd["ids"]["R"]) | set(rd["ids"]["D"]),
+                           5000, None, out_dir=pub, snapshot={}, restricted_dir=res)
+            review(res, lambda e: str(e.get("codigo_escolhido") or "nenhum"))
+            m = vm.compute(res)
+            self.assertEqual(m["F"]["contratos"], 320)
+            self.assertTrue(m["criterios"]["forte"]["atende"], m["criterios"]["forte"]["motivos"])
 
 
 if __name__ == "__main__":

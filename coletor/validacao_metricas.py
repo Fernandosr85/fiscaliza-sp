@@ -1,11 +1,19 @@
 """Metrics for the PNCP x SOF validation samples, computed separately for each sample (VALIDACAO.md).
 
-Inputs (validacao/): resultado_algoritmo.json and the filled review sheets. In column
-codigo_sof_correto the reviewer writes the SOF codContrato that really is this contract, "nenhum" when
-no listed candidate is, or "indeterminado" when the documents do not settle it. Blank means not reviewed.
+Inputs, in the restricted folder (never the public repository): resultado_algoritmo*.json and the
+filled review sheets. In column codigo_sof_correto the reviewer writes the SOF codContrato that really is
+this contract, "nenhum" when no listed candidate is, or "indeterminado" when the documents do not
+settle it. Blank means not reviewed. Samples: R (representative), D (hard cases), F (fixed-size
+extension of the 'forte' class).
 
-This script reports whether criteria A1 and A2 are met; it never edits coletor/politica_sof.json.
-Approving a class is a human commit that cites these metrics in VALIDACAO.md.
+Approval of a class (all required; VALIDACAO.md 5.6):
+  A1  fixed-size sample of the class (F for 'forte'): one-sided 95% upper bound of the
+      wrong-attribution rate <= 1% (99% precision), at most 10% undetermined, nothing pending
+  A2  no wrong attribution of the class in D
+  A3  no wrong attribution of the class in R
+
+This script reports the criteria; it never edits coletor/politica_sof.json. Approving a class is a
+human commit that cites these metrics in VALIDACAO.md.
 """
 import argparse
 import csv
@@ -19,9 +27,10 @@ import collect  # noqa: E402
 import pagamentos  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-VAL_DIR = ROOT / "validacao"
-SHEETS = {"R": "revisao_representativa.csv", "D": "revisao_dificil.csv"}
-MAX_WRONG_UPPER = 0.02    # A1: one-sided 95% upper bound of the wrong-attribution rate
+SHEETS = {"R": "revisao_representativa.csv", "D": "revisao_dificil.csv", "F": "revisao_forte.csv"}
+RESULTS = ("resultado_algoritmo.json", "resultado_algoritmo_forte.json")
+FIXED_SAMPLE = {"forte": "F"}  # class -> sample that criterion A1 is evaluated on
+MAX_WRONG_UPPER = 0.01    # A1: one-sided 95% upper bound of the wrong-attribution rate (precision >= 99%)
 MAX_UNDETERMINED = 0.10   # A1: share of the class left undetermined after review
 ALPHA = 0.05
 
@@ -99,6 +108,7 @@ def sample_metrics(entries: list, weighted: bool) -> dict:
         c = {"casos": len(es), "corretos": ok, "errados": bad, "indeterminados": und, "pendentes": pend,
              "precisao": rate(ok, ok + bad), "atribuicao_errada": rate(bad, ok + bad),
              "limite_superior_95_atribuicao_errada": upper_bound(bad, ok + bad),
+             "limite_superior_95_indeterminados_como_erro": upper_bound(bad + und, ok + bad + und),
              "divergencia_financeira": rate(sum(financial_divergence(e) for e in es if e["julgamento"] == "correto"), ok),
              "ids_errados": [e["id"] for e in es if e["julgamento"] == "errado"]}
         if weighted:
@@ -129,28 +139,36 @@ def sample_metrics(entries: list, weighted: bool) -> dict:
 
 
 def approval(metrics: dict) -> dict:
-    r, d = metrics.get("R", {}).get("por_classe", {}), metrics.get("D", {}).get("por_classe", {})
     out = {}
     for cls in collect.SOF_DISPLAYABLE:
-        cr, cd = r.get(cls, {}), d.get(cls, {})
         reasons = []
-        ub = cr.get("limite_superior_95_atribuicao_errada")
-        if not cr.get("casos"):
-            reasons.append("sem casos na amostra representativa")
-        if cr.get("pendentes") or cd.get("pendentes"):
-            reasons.append("há casos sem revisão")
-        if ub is None or ub > MAX_WRONG_UPPER:
-            reasons.append(f"A1: limite superior de 95% da atribuição errada = {ub} (máximo {MAX_WRONG_UPPER})")
-        if cr.get("casos") and (cr.get("indeterminados", 0) / cr["casos"]) > MAX_UNDETERMINED:
-            reasons.append(f"A1: mais de {MAX_UNDETERMINED:.0%} dos casos indeterminados")
-        if cd.get("errados"):
-            reasons.append(f"A2: {cd['errados']} atribuição(ões) errada(s) na amostra de casos difíceis")
+        fixed = FIXED_SAMPLE.get(cls)
+        cf = metrics.get(fixed, {}).get("por_classe", {}).get(cls, {}) if fixed else {}
+        if not fixed or not cf.get("casos"):
+            reasons.append("A1: sem amostra de tamanho fixo revisada para a classe")
+        else:
+            ub = cf.get("limite_superior_95_atribuicao_errada")
+            if cf.get("pendentes"):
+                reasons.append(f"A1: {cf['pendentes']} caso(s) sem revisão na amostra {fixed}")
+            if ub is None or ub > MAX_WRONG_UPPER:
+                reasons.append(f"A1: limite superior de 95% da atribuição errada = {ub} (máximo {MAX_WRONG_UPPER})")
+            if cf["indeterminados"] / cf["casos"] > MAX_UNDETERMINED:
+                reasons.append(f"A1: mais de {MAX_UNDETERMINED:.0%} dos casos indeterminados")
+        for code, sample in (("A2", "D"), ("A3", "R")):
+            c = metrics.get(sample, {}).get("por_classe", {}).get(cls, {})
+            if c.get("pendentes"):
+                reasons.append(f"{code}: {c['pendentes']} caso(s) sem revisão na amostra {sample}")
+            if c.get("errados"):
+                reasons.append(f"{code}: {c['errados']} atribuição(ões) errada(s) na amostra {sample}")
         out[cls] = {"atende": not reasons, "motivos": reasons}
     return out
 
 
 def load(val_dir: Path):
-    algo = json.loads((val_dir / "resultado_algoritmo.json").read_text(encoding="utf-8"))
+    algo = []
+    for name in RESULTS:
+        if (val_dir / name).exists():
+            algo += json.loads((val_dir / name).read_text(encoding="utf-8"))
     truth = {}
     for sample, name in SHEETS.items():
         path = val_dir / name
@@ -164,16 +182,18 @@ def load(val_dir: Path):
     return algo
 
 
-def compute(val_dir: Path = VAL_DIR) -> dict:
+def compute(val_dir: Path) -> dict:
     algo = load(val_dir)
-    metrics = {s: sample_metrics([e for e in algo if e["amostra"] == s], weighted=(s == "R")) for s in SHEETS}
-    metrics["D"]["por_categoria"] = {}
-    for e in algo:
-        if e["amostra"] == "D":
-            c = metrics["D"]["por_categoria"].setdefault(e["estrato"], {"casos": 0, "errados": 0, "perdidos": 0})
-            c["casos"] += 1
-            c["errados"] += e["julgamento"] == "errado"
-            c["perdidos"] += e["julgamento"] == "perdeu"
+    present = [s for s in SHEETS if any(e["amostra"] == s for e in algo)]
+    metrics = {s: sample_metrics([e for e in algo if e["amostra"] == s], weighted=(s == "R")) for s in present}
+    if "D" in metrics:
+        metrics["D"]["por_categoria"] = {}
+        for e in algo:
+            if e["amostra"] == "D":
+                c = metrics["D"]["por_categoria"].setdefault(e["estrato"], {"casos": 0, "errados": 0, "perdidos": 0})
+                c["casos"] += 1
+                c["errados"] += e["julgamento"] == "errado"
+                c["perdidos"] += e["julgamento"] == "perdeu"
     metrics["criterios"] = approval(metrics)
     metrics["politica_atual"] = collect.sof_display_policy()
     return metrics
@@ -181,11 +201,11 @@ def compute(val_dir: Path = VAL_DIR) -> dict:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Métricas das amostras de validação PNCP × SOF.")
-    p.add_argument("--pasta", type=Path, default=VAL_DIR)
+    p.add_argument("--pasta", type=Path, required=True, help="pasta restrita com planilhas revisadas e resultados")
     a = p.parse_args(argv)
     metrics = compute(a.pasta)
     (a.pasta / "metricas.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
-    for s in SHEETS:
+    for s in (x for x in SHEETS if x in metrics):
         m = metrics[s]
         print(f"[{s}] {m['contratos']} contratos, {m['revisados']} revisados; atribuição errada geral "
               f"{m['atribuicao_errada_geral']} (limite 95%: {m['limite_superior_95_atribuicao_errada_geral']})")

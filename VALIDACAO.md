@@ -2,9 +2,15 @@
 
 Registro público das correções, hipóteses, evidências, testes, limitações e critérios de aprovação do Fiscaliza SP. Cada entrada aponta para algo que pode ser conferido: um commit, uma execução do GitHub Actions, um arquivo ou um teste.
 
-**Regra geral: implementado não é validado.** Uma regra só é usada para publicar uma conclusão depois de passar pelos critérios de aprovação descritos aqui. Enquanto houver item crítico aberto (seção 1), o projeto **não avança** para indicadores investigativos (etapa 3) nem para inteligência artificial (etapa 4).
+**Princípios permanentes:**
+
+1. **Implementado não é validado.** Uma regra só é usada para publicar uma conclusão depois de passar pelos critérios de aprovação descritos aqui.
+2. **Classificar não é publicar.** A capacidade de um algoritmo classificar algo não autoriza a publicação do resultado; publicar exige uma aprovação registrada. Vale para os pagamentos do SOF e, no futuro, para indicadores territoriais, alertas investigativos e sistemas de inteligência artificial.
+3. **Enquanto houver item crítico aberto** (seção 1), o projeto não avança para indicadores investigativos (etapa 3) nem para inteligência artificial (etapa 4), e não faz divulgação ampla.
 
 Situações possíveis de um item: `aberto` → `implementado` (código no repositório, testes automáticos passando) → `validado` (critério de aprovação cumprido, com evidência registrada) → `fechado`.
+
+**Identificadores de commits antigos.** Este ledger não cita identificadores de commits anteriores à limpeza do histórico, porque eles dariam acesso direto a versões que continham dados pessoais. Commits são citados pelo título. A correspondência entre identificadores antigos e novos é mantida em registro privado do responsável.
 
 ---
 
@@ -12,32 +18,35 @@ Situações possíveis de um item: `aberto` → `implementado` (código no repos
 
 | ID | Item | Situação | Evidência | Critério de fechamento |
 | --- | --- | --- | --- | --- |
-| P1 | CPF nos dados publicados atualmente | implementado | Barreira independente (`coletor/privacy_gate.py`) com resultado de 0 achados na base atual; ela roda nos testes, antes do commit da coleta e antes da publicação do site | P2 e P3 fechados; barreira ativa em todos os workflows que gravam no repositório |
-| P2 | CPF no histórico do Git | aberto | Varredura de todos os objetos do histórico, em 2026-12-02 (seção 4.3): 3.309 achados em 10 versões de 4 arquivos, presentes em 10 dos 15 commits. A reescrita de teste, numa cópia local sem push, deixou 0 achados (seção 4.5) | Histórico reescrito, nova varredura com 0 achados, pedido de limpeza de cache aberto no Suporte do GitHub. **Force push só depois da aprovação do escopo pelo responsável.** |
-| P3 | Cópias fora do Git: artefatos do Pages, feeds RSS em leitores, caches | aberto | Até 8 artefatos `github-pages` com dados anteriores à correção; expiram até 2026-12-03 (seção 4.3) | Artefatos expirados ou apagados; execuções que apontam para commits antigos tratadas (seção 4.3) |
-| P4 | Coletas rodando com código anterior às correções | fechado | Agendamento pausado no commit `[commit anterior à limpeza]`. A execução [46895180176](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176) (etapa 3, construída sobre `[commit anterior à limpeza]`) foi cancelada em 2026-12-02 durante a consulta, e o passo de gravação foi pulado. Depois disso, `origin/main` não recebeu nenhum commit dessa execução | — |
-| P5 | Nome de pessoa física fornecedora no texto livre (objeto, termos) | aberto | O campo `fornecedor` omite pessoas físicas desde a primeira coleta (650 registros com o marcador). A barreira só detecta CPF, não nomes | Medir na revisão das amostras (coluna `observacao`); decidir uma regra e registrá-la aqui |
-| P6 | Outros dados pessoais em texto livre (e-mail, telefone, endereço residencial) | aberto | Não coberto pela barreira | Medir na revisão das amostras; ampliar a barreira, se necessário |
-| I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v3 (seção 3.1); testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria | Critérios A1 e A2 (seção 5) cumpridos para cada classe exibida |
-| I2 | Exibição de valores do SOF | implementado | `coletor/politica_sof.json` começa vazio; valores de classes não aprovadas são retirados também dos dados abertos (testes `test_unapproved_status_is_classified_but_amounts_are_withheld` e `test_repository_policy_starts_empty_until_validation`) | Só muda por commit que cite a entrada de aprovação na seção 6 |
-| I3 | Validação por amostragem | aberto | Amostras R (300) e D (100) sorteadas em 2026-12-02 (seção 6); revisão manual pendente | Amostras sorteadas, revisadas e com métricas registradas na seção 6 |
+| P1 | Dados pessoais nos arquivos publicados atualmente | implementado | Barreira independente (`coletor/privacy_gate.py`) ampliada em 2026-12-02 (seção 3.2): 0 achados bloqueantes na base atual, nos diagnósticos, no resumo da validação e na documentação. Roda nos testes, antes do commit da coleta, antes da publicação do site e nos sorteios de validação | P2 e P3 fechados; barreira ativa em todos os workflows que gravam no repositório |
+| P2 | Dados pessoais no histórico do Git | implementado (aguarda verificação final) | Reescrita aprovada pelo responsável em 2026-12-02, com as condições da terceira auditoria (seção 4.5) | Nova clonagem do GitHub com 0 achados em todo o histórico alcançável; pedido ao Suporte do GitHub aberto |
+| P3 | Cópias fora do Git | parcialmente fechado | 9 artefatos `github-pages` com dados pessoais excluídos em 2026-12-02 (seção 4.3). Restam referências residuais fora do controle do projeto | Suporte do GitHub acionado; registro do incidente completo (seção 4.6) |
+| P4 | Coletas rodando com código anterior às correções | fechado | Agendamento pausado em "Pause collection, cancel old-code run, add independent privacy release gate". A [execução da etapa 3](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176), construída com código anterior às correções, foi cancelada em 2026-12-02 antes de gravar | — |
+| P5 | Nome de pessoa física em texto livre (objeto, termos) | aberto | O campo `fornecedor` omite pessoas físicas desde a primeira coleta. A barreira não detecta nomes | Medir na revisão das amostras (coluna `observacao`); decidir uma regra e registrá-la aqui |
+| P6 | Outros dados pessoais em texto livre | implementado | Barreira e scrubber cobrem, desde 2026-12-02: RG e outros documentos, e-mail de provedor pessoal, celular, dados bancários e PIX, endereço introduzido por "residente e domiciliado". Telefone fixo gera alerta, não bloqueio (seção 3.2). 0 achados na base atual | Medição nas amostras confirma que não há exposição não detectada |
+| L1 | Registro do incidente e orientação jurídica | aberto | Registro técnico na seção 4.6 | Orientação jurídica obtida e decisão sobre comunicação registrada |
+| I1 | Identidade contratual PNCP × SOF (regra) | implementado | Cruzamento v3 (seção 3.1); testes em `coletor/test_pagamentos.py`, incluindo o contraexemplo da auditoria | Critérios A1, A2 e A3 (seção 5.6) cumpridos para cada classe exibida |
+| I2 | Exibição de valores do SOF | implementado | `coletor/politica_sof.json` vazio; valores de classes não aprovadas também ficam fora dos dados abertos | Só muda por commit que cite a entrada de aprovação na seção 6 |
+| I3 | Validação por amostragem | aberto | R (300) e D (100) sorteadas; tamanho de F fixado em 320 antes de qualquer veredito; revisão pendente | Amostras revisadas e métricas registradas na seção 6 |
+| I4 | Material restrito da validação | implementado | Planilhas, respostas do algoritmo e vereditos fora do repositório público; compromissos SHA-256 publicados; rodadas novas gravam só o pacote cifrado (seção 5.4) | — |
 
-Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens P5 e P6 precisam ser medidos antes de qualquer divulgação ampla.
+Itens que bloqueiam as etapas 3 e 4 e a divulgação ampla: P1, P2, P3, P5, L1, I1, I2, I3.
 
 ---
 
 ## 2. Registro de correções
 
-| Data | Commit | Correção | Motivo |
+| Data | Commit (título) | Correção | Motivo |
 | --- | --- | --- | --- |
-| 2026-12-01 | `[commit anterior à limpeza]` | Janelas que falham são divididas e repetidas; órgãos vazios são recarregados | Um erro HTTP 500 numa janela descartava o CNPJ inteiro do Município |
-| 2026-12-01 | `[commit anterior à limpeza]` | Orçamento de tempo, disjuntor e novas tentativas mais baratas | Uma execução bateu o limite de 5 h e perdeu tudo |
-| 2026-12-02 | `[commit anterior à limpeza]` | Saída controlada quando o PNCP cai, aviso no site; vocabulário de emergência separado de dispensa/inexigibilidade | Falha agendada durante indisponibilidade do PNCP; busca misturava conceitos |
-| 2026-12-02 | `[commit anterior à limpeza]` | Primeiro cruzamento com o SOF (v1) | **Defeito encontrado na auditoria:** somava registros e aceitava correspondência única por valor. Nunca publicou valores (seção 4.4) |
-| 2026-12-02 | `[commit anterior à limpeza]` | Remoção de CPF (nomes de MEI e descrições), cruzamento v2, aumento de valor calculado só por termos aditivos, sem enquadramento no limite de 25% | Primeira auditoria externa |
-| 2026-12-02 | `[commit anterior à limpeza]` | Coleta pausada; barreira de privacidade independente; varredura de CPFs sem rótulo, parcialmente mascarados e com rótulo "C.P.F."; dados regenerados | Segunda auditoria externa |
-| 2026-12-02 | `[commit anterior à limpeza]` (mensagem de commit incompleta: "Ledger: fill in commit id") | Barreira: IDs de recursos do GitHub (execuções, jobs, artefatos) ficam isentos só quando o mesmo número aparece na URL correspondente; `README.md` e `VALIDACAO.md` passam a ser varridos; amostras registram o SHA-256 do código do cruzamento | Falso positivo: o ID de uma execução do Actions citada neste ledger (seção 1, item P4) passa no dígito verificador de CPF |
-| 2026-12-02 | `[commit anterior à limpeza]` | Cruzamento v3 (o número do contrato decide; o valor nunca supera número contraditório); política de exibição vazia até a validação; ferramentas de amostragem e métricas | Segunda auditoria externa |
+| 2026-12-01 | "Collector: split failing windows, retry pending ones, backfill empty orgs" | Janelas que falham são divididas e repetidas; órgãos vazios são recarregados | Um erro HTTP 500 numa janela descartava o CNPJ inteiro do Município |
+| 2026-12-01 | "Collector: time budget, circuit breaker and cheaper retries" | Orçamento de tempo, disjuntor e novas tentativas mais baratas | Uma execução bateu o limite de 5 h e perdeu tudo |
+| 2026-12-02 | "Handle PNCP outages gracefully, run twice a day, fix emergency vocabulary" | Saída controlada quando o PNCP cai, com aviso no site; vocabulário de emergência separado de dispensa/inexigibilidade | Falha agendada durante indisponibilidade do PNCP; a busca misturava conceitos |
+| 2026-12-02 | "Payments: match PNCP contracts to SOF and show paid amounts" | Primeiro cruzamento com o SOF (v1) | **Defeito encontrado na auditoria:** somava registros e aceitava correspondência única por valor. Nunca publicou valores (seção 4.4) |
+| 2026-12-02 | "P0 fixes from external review: CPF removal, strict SOF matching, no 25% framing" | Remoção de CPF (nomes de MEI e descrições); cruzamento v2; aumento de valor calculado só por termos aditivos, sem enquadramento no limite de 25% | Primeira auditoria externa |
+| 2026-12-02 | "Pause collection, cancel old-code run, add independent privacy release gate" | Coleta pausada; barreira de privacidade independente; CPFs sem rótulo, parcialmente mascarados e com rótulo "C.P.F."; dados regenerados | Segunda auditoria externa |
+| 2026-12-02 | "SOF identity matcher v3, display policy gated on validation, sampling tools" | Cruzamento v3 (o número do contrato decide; o valor nunca supera número contraditório); política de exibição vazia até a validação; ferramentas de amostragem e métricas | Segunda auditoria externa |
+| 2026-12-02 | "Ledger: fill in commit id" (mensagem incompleta) | IDs de recursos do GitHub isentos só no contexto da própria URL; `README.md` e `VALIDACAO.md` varridos; hashes do código nas amostras | Falso positivo: o ID de uma execução do Actions citada neste ledger passa no dígito verificador de CPF |
+| 2026-12-02 | "Privacy gate: personal data beyond CPFs; restricted validation material; 99% criterion" | Barreira e scrubber ampliados (seção 3.2); isenção de IDs do GitHub restrita à URL e ao texto do link para a mesma URL; relatórios mostram só o formato do achado; material restrito fora do repositório e lacrado; critério de 99%; amostra F | Terceira auditoria externa |
 
 ---
 
@@ -63,13 +72,19 @@ Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens 
 
 ### 3.2 Privacidade
 
-- Fornecedor pessoa física: nome e CPF omitidos no coletor e no navegador.
-- CPF em texto livre: removido no coletor (`scrub_cpf`, `scrub_name`), no gravador (`write_outputs` sanitiza todos os registros) e no navegador.
-- Barreira independente: ela não importa o coletor e varre dados, diagnósticos, validação e o site montado. Detecta:
-  - CPF com dígito verificador válido, em qualquer formatação, inclusive com dígitos Unicode e espaços especiais;
-  - rótulos "CPF" seguidos de número.
+- **Fornecedor pessoa física:** nome e CPF omitidos no coletor e no navegador.
+- **Texto livre** (objeto, informação complementar, termos, títulos de documentos), limpo no coletor e de novo ao gravar:
+  - CPF em qualquer formato, inclusive inválido, incompleto ou parcialmente mascarado;
+  - RG, PIS/PASEP/NIS/NIT, CNH, título de eleitor e passaporte;
+  - e-mail de provedor pessoal e celular;
+  - dados bancários e chave PIX;
+  - endereço introduzido por "residente e domiciliado" ou "residente na rua".
 
-  Bloqueia (código de saída 1) e mascara os dígitos no relatório.
+  O navegador repete a limpeza de CPF.
+- **Barreira independente** (`coletor/privacy_gate.py`): não importa o coletor e varre dados, diagnósticos, resumo da validação, documentação e o site montado.
+  - **Bloqueia** (código de saída 1) as mesmas categorias. Telefone fixo é só **alerta**, porque repartições públicas publicam os seus.
+  - **Isenções** são por contexto, nunca por valor: um ID de 11 dígitos do GitHub Actions só é ignorado dentro da própria URL ou como texto de um link para essa mesma URL.
+  - **Relatórios** mostram arquivo, registro, campo, tipo e o formato do achado (dígitos como `#`, letras como `x`), porque os logs do CI são públicos.
 
 ---
 
@@ -79,19 +94,20 @@ Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens 
 
 | ID | Hipótese | Como testar |
 | --- | --- | --- |
-| H1 | A chave processo + CNPJ + ano encontra o registro correto entre os candidatos | Amostra R: taxa de `perdeu` (seção 5.4) |
-| H2 | O `numOriginalContrato` do SOF corresponde ao número do contrato no PNCP | Amostra R, classes `forte` e `forte_ressalva`; amostra D, `conflito` |
+| H1 | A chave processo + CNPJ + ano encontra o registro correto entre os candidatos | Amostra R: taxa de `perdeu` (seção 5.5) |
+| H2 | O `numOriginalContrato` do SOF corresponde ao número do contrato no PNCP | Amostras R e F, classe `forte`; amostra D, `conflito` |
 | H3 | Diferenças de valor principal se explicam por reajuste, aditamento ou registro desatualizado | Amostra D, estrato `divergencia_valor` |
 | H4 | Registros com empenho totalmente anulado são sobras de recadastramento | Amostra D, estrato `multiplos_registros` |
 | H5 | A comparação de órgão por palavras não gera incompatibilidades falsas | Casos `conflito`/`inconclusivo` cujo verdadeiro registro tenha sido rejeitado só pelo órgão |
-| H6 | A remoção de CPF não apaga CNPJ, número de processo SEI, valores nem datas | `coletor/test_privacy_gate.py` (implementado e passando) |
+| H6 | A limpeza de dados pessoais não apaga CNPJ, número de processo SEI, valores, datas nem telefones e e-mails institucionais | `coletor/test_privacy_gate.py` (implementado e passando) |
+| H7 | **Expansão de cobertura por evidência documental complementar.** Documentos independentes (Diário Oficial, SEI, Portal da Transparência) permitem confirmar parte das correspondências `provavel`, pelo número do contrato e pelo vínculo com o processo, sem reduzir a precisão exigida | População: contratos `provavel`. Métrica: aumento da cobertura de correspondências verificadas. Controle: comparação com a regra atual. Restrição: não promover `provavel` a `forte` sem evidência nova. **Ainda não iniciada** |
 
 ### 4.2 Evidência anterior à amostragem
 
-- Diagnóstico SOF ([execução 46883420276](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46883420276), `diagnostico/sof.json`): 6 contratos de 6 órgãos, todos localizados, com valor principal igual ao do PNCP.
-- **Isso não estima a taxa de erro.** Com 0 erros em 6 casos, o limite superior de 95% da taxa de erro é 1 − 0,05^(1/6) ≈ 39,3%. Para que esse limite fique abaixo de 2% sem nenhum erro, são precisos ao menos 149 casos.
+- Diagnóstico SOF ([execução do diagnóstico](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46883420276), `diagnostico/sof.json`): 6 contratos de 6 órgãos, todos localizados, com valor principal igual ao do PNCP.
+- **Isso não estima a taxa de erro.** Com 0 erros em 6 casos, o limite superior de 95% da taxa de erro é 1 − 0,05^(1/6) ≈ 39,3%.
 
-### 4.3 Levantamento para a limpeza do histórico (2026-12-02, antes da reescrita)
+### 4.3 Levantamento para a limpeza do histórico (2026-12-02)
 
 | Item | Resultado |
 | --- | --- |
@@ -99,30 +115,54 @@ Itens críticos que bloqueiam as etapas 3 e 4: P1, P2, P3, I1, I2, I3. Os itens 
 | Tags e releases | nenhuma |
 | Pull requests (`refs/pull/*`) | nenhum |
 | Forks | 0 |
-| Commits | 15. Com achados: `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`. Limpos: `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]`, `[commit anterior à limpeza]` |
+| Commits | 21 antes da limpeza; 10 continham dados pessoais em `data/` |
 | Arquivos com achados | `data/contratos.json`, `data/contratos.csv`, `data/novos.xml`, `data/rss/46392114000125.xml` (Secretaria de Educação) |
-| Achados | 3.309 em 10 versões de arquivo: 2.857 CPFs válidos e 452 rótulos "CPF" seguidos de número. A contagem repete o mesmo dado em arquivos (JSON, CSV, RSS) e versões diferentes; na última versão afetada (`[commit anterior à limpeza]`) eram 125 ocorrências |
-| Diagnósticos e amostra inicial | `diagnostico/*` e `coletor/amostra_pncp.json`: 0 achados em todas as versões |
+| Material restrito da validação | Planilhas com valores do SOF e respostas do algoritmo, públicos no repositório de 2026-12-02 15h23 UTC até a limpeza; removidos de todo o histórico |
+| Diagnósticos e amostra inicial | 0 achados em todas as versões |
 | Nomes de pessoas físicas no campo fornecedor | omitidos desde a primeira coleta |
 | Logs do Actions | o coletor imprime só identificadores, CNPJ de órgãos e mensagens de erro |
-| Artefatos `github-pages` | até 8 com dados anteriores à correção (execuções de `[commit anterior à limpeza]` a `[commit anterior à limpeza]`); expiram até 2026-12-03 |
-| Site no ar | deploy de `[commit anterior à limpeza]`, verificado pela barreira no passo de publicação |
-| Telegram | nenhuma mensagem enviada (nenhuma coleta rodou depois que o envio foi adicionado) |
-
-### 4.5 Reescrita de teste (2026-12-02, cópia local, push desativado)
-
-- **Comando:** `git filter-repo --sensitive-data-removal --invert-paths --path data/` (git-filter-repo 2.47.0), seguido de um commit que devolve `data/` exatamente como publicado em `[commit anterior à limpeza]`.
-- **Árvore final idêntica à atual** (`67e8855…`): o conteúdo do repositório não muda, só o histórico.
-- **Histórico reescrito:**
-  - 17 commits; o commit só de dados `[commit anterior à limpeza]` ficou vazio e foi removido;
-  - primeiro commit alterado: `[commit anterior à limpeza]`;
-  - todos os identificadores de commit mudam;
-  - `[commit anterior à limpeza]`, `[commit anterior à limpeza]` e `[commit anterior à limpeza]` ficam ausentes.
-- **Verificação:** varredura de todos os objetos com 0 CPFs, depois da correção do falso positivo acima; testes passando.
+| Artefatos `github-pages` | **9** com dados pessoais, todos excluídos em 2026-12-02 por volta de 16h UTC. O levantamento inicial apontava 8; o 9º foi achado conferindo, no log de cada publicação, o commit realmente publicado (a publicação usa o estado da branch naquele momento, que pode ser posterior ao commit que disparou a execução). Os 6 artefatos restantes foram conferidos da mesma forma e não contêm dados pessoais |
+| Site no ar | limpo desde 2026-12-02 14h18 UTC (seção 4.6) |
+| Telegram | nenhuma mensagem enviada |
 
 ### 4.4 Valores do SOF já publicados
 
-Nenhum. Todas as versões de `data/contratos.json` no histórico foram verificadas em 2026-12-02 e todas têm 0 registros com campo `sof`. O cruzamento v1, com defeito, nunca chegou a gravar dados.
+- **No site e nos dados abertos:** nenhum. Todas as versões de `data/contratos.json` têm 0 registros com campo `sof`.
+- **No repositório:** as planilhas de validação, com candidatos do SOF e seus valores, ficaram públicas no repositório (não no site) de 15h23 UTC até a limpeza do histórico, em 2026-12-02. Elas listam candidatos, não atribuições.
+
+### 4.5 Reescrita do histórico
+
+- **Aprovação:** dada pelo responsável em 2026-12-02, encaminhando a terceira auditoria, com estas condições:
+  - `--force-with-lease` com o identificador remoto conferido;
+  - nova verificação de workflows, branches e tags;
+  - conteúdo preservado e testes executados;
+  - correspondência entre commits antigos e novos mantida em registro privado;
+  - nova clonagem do GitHub e nova auditoria depois do push;
+  - dados preparados para o Suporte do GitHub.
+- **Removido de todos os commits:**
+  - todas as versões antigas de `data/`; a base atual, já limpa, volta num commit final;
+  - as planilhas de revisão e as respostas do algoritmo;
+  - identificadores de commits antigos citados no conteúdo dos arquivos. Nas mensagens de commit, o git-filter-repo os traduz para os novos.
+- **Teste prévio** numa cópia local, sem push: conteúdo final idêntico ao atual, 0 achados em todo o histórico, testes passando.
+- **Resultado da execução:** seção 6.
+
+### 4.6 Registro do incidente de dados pessoais
+
+Registro técnico, mantido também em cumprimento ao dever de registro de incidentes. Orientação jurídica pendente (item L1). A Resolução CD/ANPD nº 15/2024 regula a comunicação de incidentes que possam acarretar risco ou dano relevante aos titulares e exige que todo incidente, comunicado ou não, fique registrado por pelo menos cinco anos. A avaliação de risco e a decisão sobre comunicação cabem ao responsável, com orientação jurídica.
+
+| Item | Registro |
+| --- | --- |
+| Natureza | CPFs de pessoas físicas (em geral, microempreendedores individuais cujo nome empresarial inclui nome e CPF) publicados junto com o nome em textos de contratos do PNCP republicados pelo projeto |
+| Origem | Texto publicado pelos órgãos no PNCP e republicado sem limpeza suficiente |
+| Ocorrências | 3.309 em 10 versões de 4 arquivos. A contagem repete o mesmo dado em JSON, CSV, RSS e entre versões |
+| Identificadores distintos | 396 CPFs válidos distintos, em 756 contratos. Há ainda 6 números com rótulo de CPF inválidos ou incompletos, que podem ser titulares adicionais ou erros de digitação dos mesmos, e 1 CPF parcialmente mascarado |
+| Titulares afetados (estimativa) | entre 396 e cerca de 403 |
+| Exposição no site | de 2026-12-02 01h43 UTC (01/12 22h43 em Brasília) a 2026-12-02 14h18 UTC (11h18 em Brasília). Nos últimos 15 minutos, restavam 56 CPFs |
+| Exposição nos feeds RSS | mesmo período; de 1 a 4 ocorrências por versão |
+| Exposição no repositório | de 2026-12-02 por volta de 01h43 UTC até a reescrita do histórico (seção 6) |
+| Exposição em artefatos | até a exclusão, em 2026-12-02 por volta de 16h UTC |
+| Medidas | coleta pausada; limpeza em três camadas; barreira independente; dados regenerados; artefatos excluídos; histórico reescrito; pedido de remoção de referências residuais ao Suporte do GitHub |
+| Riscos residuais | clones e downloads de terceiros, leitores de RSS, caches externos e commits antigos acessíveis por identificador até a ação do Suporte do GitHub |
 
 ---
 
@@ -130,81 +170,109 @@ Nenhum. Todas as versões de `data/contratos.json` no histórico foram verificad
 
 ### 5.1 Congelamento
 
-A revisão vale para a versão 3 do cruzamento, identificada em `validacao/amostras.json` pelo commit e pelo SHA-256 de `pagamentos.py`, `collect.py` e `politica_sof.json`. O hash continua verificável depois de uma reescrita do histórico, que muda os identificadores dos commits. Qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, que precisam de um novo sorteio, com nova semente.
+A revisão vale para a versão 3 do cruzamento, identificada nos resumos públicos (`validacao/amostras.json`, `validacao/amostra_forte.json`) pelo SHA-256 dos arquivos que decidem a classificação: `pagamentos.py` e `politica_sof.json`.
+
+- **Por que o hash e não o commit:** o hash continua verificável depois de uma reescrita do histórico, que muda os identificadores dos commits.
+- **R e D:** também registraram o hash de `collect.py`, que depois mudou só na limpeza de dados pessoais; `pagamentos.py` e `politica_sof.json` continuam idênticos.
+- **Mudanças nas regras:** qualquer mudança nas regras de classificação invalida a aprovação das classes afetadas, que precisam de novo sorteio, com nova semente.
 
 ### 5.2 Amostra representativa (R)
 
-- **População:** contratos elegíveis da base, isto é, com CNPJ do fornecedor e número de processo com pelo menos 10 dígitos. Em 2026-12-02 eram 19.629 elegíveis, de 20.330 contratos, em 11 órgãos.
+- **População:** contratos elegíveis, isto é, com CNPJ do fornecedor e número de processo com pelo menos 10 dígitos. Em 2026-12-02 eram 19.629, de 20.330 contratos, em 11 órgãos.
 - **Tamanho:** 300.
-- **Estratificação por órgão:** alocação proporcional, com no mínimo 10 por órgão, ou todos os contratos de órgãos menores que isso. Cada contrato recebe o peso N_h / n_h, para estimativas da população.
-- **Sorteio determinístico:** ordenação por SHA-256 de `semente|id`. A semente é pública e é registrada aqui antes da execução, de modo que qualquer pessoa pode refazer o sorteio.
-- **Uso:** estimar precisão, cobertura e taxas da população.
+- **Estratificação por órgão:** alocação proporcional, com no mínimo 10 por órgão. O peso de cada contrato é N_h / n_h.
+- **Sorteio determinístico:** ordenação por SHA-256 de `semente|id`. A semente é pública e registrada antes da execução.
+- **Uso:** estimativas da população (precisão, cobertura e taxas). Como as probabilidades de seleção são desiguais, as estimativas usam os pesos, e R não é usada sozinha no critério A1.
 
 ### 5.3 Amostra de casos difíceis (D)
 
-100 contratos fora da amostra R, escolhidos por serem difíceis:
+100 contratos fora de R:
 
 | Estrato | Cota | Definição |
 | --- | --- | --- |
 | `multiplos_registros` | 30 | Mais de um registro no SOF para a chave |
 | `antigo` | 20 | Assinado antes de 2024. A base não tem contratos anteriores a 2023 |
-| `aditamento` | 20 | Termo aditivo no PNCP, ou aditamento/reajuste registrado no SOF. Só 25 contratos elegíveis tinham termos coletados em 2026-12-02 |
+| `aditamento` | 20 | Termo aditivo no PNCP, ou aditamento ou reajuste registrado no SOF |
 | `divergencia_valor` | 20 | Mesmo número com valor diferente, ou candidato único com valor diferente |
 | `outras_ambiguidades` | 10 | Classes `ambiguo`, `conflito`, `inconclusivo` ou `provavel` |
 
-- **Uso:** só análise de erros. **Nunca entra nas estimativas de R**, e as métricas das duas amostras são calculadas e relatadas separadamente.
-- **Cotas não preenchidas:** ficam registradas em `amostras.json` (`faltaram`), sem preenchimento artificial.
+Uso: só análise de erros. Nunca entra nas estimativas de R.
 
-### 5.4 Revisão manual
+### 5.3.1 Amostra de extensão da classe `forte` (F)
 
-Planilhas: `validacao/revisao_representativa.csv` e `validacao/revisao_dificil.csv`.
+- **Tamanho fixado antes de qualquer veredito:** 320 contratos classificados como `forte`. São 300, conforme a proposta da terceira auditoria, mais 20 de reserva para casos que os documentos não permitam decidir.
+- **Sem extensão adaptativa:** o tamanho não muda depois de ver resultados.
+- **Sorteio:** contratos elegíveis fora de R e D são examinados numa ordem aleatória definida pela semente (SHA-256 de `semente|F|id`); os primeiros 320 classificados como `forte` formam a amostra. Isso equivale a uma amostra aleatória simples da classe, tal como classificada na data da consulta, o que mantém o modelo binomial do critério A1.
+- **Uso:** critério A1 da classe `forte`. Métricas relatadas separadamente de R e D.
+- **Semente:** registrada na seção 6 antes da execução.
 
-**Revisão cega:** as planilhas listam os candidatos do SOF, mas não indicam qual deles o algoritmo escolheu. Essa informação fica em `resultado_algoritmo.json`, que o revisor não deve abrir antes de terminar.
+### 5.4 Material restrito e revisão cega
 
-Para cada contrato, conferir o contrato no PNCP (termo de contrato, publicações e, se necessário, o processo SEI) e preencher as colunas:
+| Material | Acesso |
+| --- | --- |
+| Protocolo, sementes, desenho, identificadores dos contratos sorteados, hashes de compromisso | público (`validacao/*.json`, este ledger) |
+| Planilhas de revisão (candidatos do SOF com valores, sem indicar a escolha do algoritmo) | revisores |
+| Respostas do algoritmo | lacradas até o encerramento |
+| Vereditos humanos | restritos durante a revisão |
+| Métricas consolidadas | públicas após o encerramento |
+
+- **R e D:** sorteadas antes desta regra, com o material retirado do repositório e de todo o histórico. Os hashes SHA-256 em `validacao/amostras.json` (`compromissos_sha256`) permitem verificar, no encerramento, que nada foi alterado depois dos vereditos.
+- **Rodadas novas:** o workflow grava no repositório só o resumo público e um pacote cifrado em `validacao/lacrado/`. O pacote usa AES-256 com chave aleatória, e essa chave é cifrada com RSA-OAEP por `validacao/chave_publica.pem`. A chave privada fica fora do repositório, com o responsável.
+
+Para abrir um pacote:
+
+```bash
+openssl pkeyutl -decrypt -inkey CHAVE_PRIVADA.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+  -in validacao/lacrado/NOME.key.enc -out k.txt
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in validacao/lacrado/NOME.tgz.enc -pass file:k.txt | tar -xz
+```
+
+**Preenchimento.** Para cada contrato, conferir o PNCP (termo de contrato, publicações e, se necessário, o processo SEI) e preencher:
 
 | Coluna | Como preencher |
 | --- | --- |
-| `codigo_sof_correto` | O `cod` do candidato que de fato é este contrato; `nenhum` se nenhum candidato listado é; ou `indeterminado` se os documentos não permitem decidir |
-| `evidencia_url`, `evidencia_descricao` | Documento usado e o que ele mostra (número, valor, objeto) |
+| `codigo_sof_correto` | O `cod` do candidato que de fato é este contrato; `nenhum` se nenhum candidato é; ou `indeterminado` |
+| `evidencia_url`, `evidencia_descricao` | Documento usado e o que ele mostra |
 | `revisor`, `data_revisao` | Quem revisou e quando |
-| `observacao` | Qualquer dado pessoal em texto livre (P5, P6), divergências e explicações |
+| `observacao` | Dados pessoais em texto livre (P5), divergências e explicações |
 
-Ao rodar de novo, o script recusa sobrescrever planilhas que já tenham vereditos.
+**Cegueira.** O arquivo de respostas do algoritmo deve ficar com alguém que não revisa (por exemplo, o auditor) até o fim da revisão. Na amostra F o revisor sabe que todos os casos são `forte`, mas não sabe qual candidato foi escolhido.
 
-### 5.5 Métricas (`coletor/validacao_metricas.py`)
+### 5.5 Métricas (`coletor/validacao_metricas.py`, executado sobre a pasta restrita)
 
-Calculadas separadamente para R e D:
+Calculadas separadamente para R, D e F:
 
-- **Precisão por classe** = corretos / (corretos + errados).
-- **Atribuição errada**, com limite superior unilateral de 95% (Clopper-Pearson exato).
-- **Cobertura:** proporção de contratos com registro escolhido; em R também ponderada pelos pesos.
-- **Taxas de situação:** `ambiguo`, `nao_encontrado`, `conflito` e `inconclusivo`.
-- **Divergência financeira:** entre as atribuições corretas, quantas têm valor principal fora da tolerância.
-- **Correspondências perdidas:** o algoritmo não escolheu registro, mas o revisor identificou um.
-- **D:** contagem por estrato.
+- **Precisão por classe** e **atribuição errada**, com limite superior unilateral de 95% (Clopper-Pearson exato). Também o mesmo limite contando os indeterminados como erros (análise de sensibilidade).
+- **Cobertura:** proporção com registro escolhido; em R, também ponderada.
+- **Taxas** de `ambiguo`, `nao_encontrado`, `conflito` e `inconclusivo`.
+- **Divergência financeira** entre as atribuições corretas.
+- **Correspondências perdidas.**
+- **Contagem por estrato** (em D).
 
-### 5.6 Critérios de aprovação
+### 5.6 Critérios de aprovação (versão 2, registrada em 2026-12-02 antes de qualquer veredito)
 
-Uma classe (`forte`, `forte_ressalva` ou `provavel`) só pode entrar em `politica_sof.json` se cumprir:
+Uma classe só entra em `politica_sof.json` se cumprir todos:
 
-- **A1 (amostra R):**
-  - o limite superior de 95% da atribuição errada na classe é de no máximo 2%. Com 0 erros, isso exige pelo menos 149 casos decididos; com 1 erro, cerca de 236;
-  - no máximo 10% dos casos da classe ficaram `indeterminado`;
+- **A1 (amostra de tamanho fixo da classe; F para `forte`):**
+  - limite superior unilateral de 95% da atribuição errada de no máximo **1%** (precisão mínima de 99%). Com 0 erros, isso exige pelo menos 299 casos decididos; com 1 erro, 473. Com F fixada em 320, a classe só é aprovada sem nenhum erro e com no máximo 21 indeterminados;
+  - no máximo 10% de indeterminados;
   - nenhum caso pendente.
-- **A2 (amostra D):** nenhuma atribuição errada na classe. Cada erro encontrado em D leva a uma correção da regra, que invalida a versão (5.1).
-- **A3 (geral):** os itens de privacidade P1 a P3 estão fechados antes de qualquer valor ir ao ar.
+- **A2 (D):** nenhuma atribuição errada da classe.
+- **A3 (R):** nenhuma atribuição errada da classe.
+- **Pré-condição:** os itens de privacidade P1 a P3 e L1 fechados antes de qualquer valor ir ao ar.
 
-Se uma classe tiver menos casos em R do que o A1 exige (provável para `forte_ressalva` e `provavel`), ela segue sem exibição até uma **amostra de extensão** só daquela classe, sorteada com outra semente e relatada à parte.
+**Mudança em relação à versão 1:** o teto era de 2% de erro (98% de precisão) e A1 era avaliado em R. A terceira auditoria lembrou que a primeira havia proposto precisão acima de 99% e que estender a amostra depois de ver os resultados compromete a cobertura do intervalo. A mudança foi registrada antes de qualquer veredito.
 
-O script informa se os critérios foram cumpridos, mas **não altera a política**. A aprovação é um commit humano que cita a entrada correspondente na seção 6.
+Classes sem amostra de tamanho fixo (`forte_ressalva`, `provavel`) não podem ser aprovadas. Para `provavel`, o caminho é a hipótese H7, não um algoritmo mais permissivo.
+
+O script informa os critérios, mas **não altera a política**. A aprovação é um commit humano que cita a entrada da seção 6.
 
 ### 5.7 Como rodar
 
 1. Registrar a semente na seção 6.
-2. No GitHub, abra **Actions → Montar amostras de validação (PNCP × SOF) → Run workflow** e informe a semente. O workflow usa os segredos do SOF, passa pela barreira de privacidade e grava os arquivos em `validacao/`.
-3. Revisar as planilhas, conforme 5.4.
-4. Rodar `python coletor/validacao_metricas.py` e registrar o resultado na seção 6.
+2. No GitHub, abra **Actions → Montar amostras de validação (PNCP × SOF) → Run workflow**, escolha o tipo e informe a semente.
+3. Abrir o pacote lacrado (5.4) e entregar as planilhas ao revisor; o arquivo de respostas fica com quem não revisa.
+4. Depois da revisão: `python coletor/validacao_metricas.py --pasta PASTA_RESTRITA`, conferir os hashes e registrar o resultado na seção 6.
 
 ---
 
@@ -212,28 +280,31 @@ O script informa se os critérios foram cumpridos, mas **não altera a política
 
 | Data | Evento | Evidência |
 | --- | --- | --- |
-| 2026-12-02 | Primeira auditoria externa recebida; correções em `[commit anterior à limpeza]` | seção 2 |
-| 2026-12-02 | Segunda auditoria externa: limpeza do histórico autorizada **somente na preparação** (force push depende da aprovação do escopo); pausa das coletas com código antigo; barreira independente; revisão do cruzamento; amostras de 300 + 100; este ledger; bloqueio das etapas 3 e 4 | — |
-| 2026-12-02 | Coleta agendada pausada; barreira de privacidade adicionada | `[commit anterior à limpeza]` |
-| 2026-12-02 | Execução da etapa 3 com código antigo cancelada antes de gravar | [46895180176](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176) |
-| 2026-12-02 | Cruzamento v3 e política de exibição vazia | `[commit anterior à limpeza]` |
-| 2026-12-02 | Varredura do histórico e reescrita de teste (seções 4.3 e 4.5). **Nada foi enviado ao GitHub**; o escopo foi apresentado ao responsável para aprovação | — |
+| 2026-12-02 | Primeira auditoria externa recebida | seção 2 |
+| 2026-12-02 | Segunda auditoria externa: preparação da limpeza do histórico (force push condicionado à aprovação do escopo); pausa das coletas; barreira independente; revisão do cruzamento; amostras de 300 + 100; este ledger; bloqueio das etapas 3 e 4 | — |
+| 2026-12-02 | Execução da etapa 3 com código antigo cancelada antes de gravar | [execução cancelada](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46895180176) |
 | 2026-12-02 | Semente das amostras R e D registrada antes do sorteio: `fiscaliza-sp-validacao-v3-1` | — |
-| 2026-12-02 | Amostras sorteadas: R com 300/300 contratos, todos consultados; D com 100/100, todas as cotas preenchidas após examinar 1.586 contratos; 1.886 consultas ao SOF, 0 erros. Situações em R: `forte` 121, `provavel` 96, `inconclusivo` 35, `nao_encontrado` 32, `conflito` 13, `forte_ressalva` 3, `ambiguo` 0. Proporção ponderada de `forte` na população: 39,5% | [execução do sorteio](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46905677095), `validacao/amostras.json` |
-| 2026-12-02 | **Consequência para A1:** com 121 casos `forte` em R, nem uma revisão sem erros aprova a classe (limite superior de 95% ≈ 2,4% > 2%). Pela seção 5.6, `forte` precisará de uma amostra de extensão com pelo menos 28 casos adicionais sem erro, ou cerca de 115 se houver um erro. `forte_ressalva` (3) e `provavel` (96) seguem a mesma regra. Observação: 32% de R ficou em `provavel`, isto é, o SOF muitas vezes não traz o número do contrato | — |
-| — | Revisão manual das planilhas: *pendente* | — |
+| 2026-12-02 | Amostras R e D sorteadas: R com 300/300; D com 100/100, todas as cotas preenchidas após examinar 1.586 contratos; 1.886 consultas ao SOF, 0 erros. Situações em R: `forte` 121, `provavel` 96, `inconclusivo` 35, `nao_encontrado` 32, `conflito` 13, `forte_ressalva` 3, `ambiguo` 0. Proporção ponderada de `forte`: 39,5% | [execução do sorteio](https://github.com/Fernandosr85/fiscaliza-sp/actions/runs/46905677095), `validacao/amostras.json` |
+| 2026-12-02 | Observação: 32% de R ficou em `provavel`. O SOF muitas vezes não traz o número do contrato, o que indica uma limitação da fonte, mais do que do algoritmo (hipótese H7) | — |
+| 2026-12-02 | Terceira auditoria externa. O responsável aprovou: reescrita do histórico com condições; exclusão imediata dos artefatos; revisão cega com material restrito; critério de 99%; amostra F de tamanho fixo; H7; registro do incidente. Mantidos: agendamentos suspensos, pagamentos não publicados, sem divulgação ampla | — |
+| 2026-12-02 | 9 artefatos com dados pessoais excluídos | seção 4.3 |
+| 2026-12-02 | Barreira e scrubber ampliados; material restrito retirado do repositório; tamanho de F fixado em 320; critérios versão 2 | commit "Privacy gate: personal data beyond CPFs; restricted validation material; 99% criterion" |
+| — | Reescrita do histórico e verificação a partir de nova clonagem: *a registrar* | — |
+| — | Semente da amostra F: *a registrar antes do sorteio* | — |
+| — | Revisão manual: *pendente* | — |
 
 ---
 
 ## 7. Limitações conhecidas
 
 - **Revisor único.** Sem segundo revisor, não há medida de concordância. Recomendado: revisão dupla de 30 contratos de R, com kappa de Cohen.
-- **Cegueira parcial.** O status do algoritmo também aparece em `data/contratos.json`; a cegueira depende de o revisor não consultá-lo.
-- **Verdade de referência imperfeita.** Contratos sem documento anexado podem ficar `indeterminado`. Eles são contados à parte e limitados pelo critério A1.
-- **Falsos "não encontrado".** Não são medidos com precisão: o revisor vê apenas os candidatos devolvidos pela chave, não o SOF inteiro.
-- **Momento da consulta.** O SOF muda com o tempo; a data da consulta fica em `amostras.json`.
-- **Alcance das estimativas.** Valem para contratos elegíveis dos 11 órgãos monitorados, não para outros órgãos nem para fornecedores pessoas físicas.
-- **Órgão por palavras.** A compatibilidade de órgão é heurística (palavras em comum) e é testada pela hipótese H5.
-- **Pouco material para aditamentos.** Só 25 contratos elegíveis tinham termos coletados; o estrato depende também dos aditamentos registrados no SOF.
-- **Alcance da barreira.** Ela detecta CPF; não detecta nomes, e-mails, telefones nem endereços (P5, P6).
-- **Cópias de terceiros.** Clones e cópias feitos por terceiros enquanto os dados antigos estiveram públicos não podem ser apagados pela reescrita do histórico.
+- **Cegueira depende de disciplina.** Se a mesma pessoa for revisora e guardiã do arquivo de respostas, a cegueira depende de ela não abri-lo. Quando o cruzamento rodar na base completa, o status (sem valores) também aparecerá em `data/contratos.json`.
+- **Verdade de referência imperfeita.** Contratos sem documento podem ficar `indeterminado`; são contados à parte, limitados por A1 e incluídos na análise de sensibilidade.
+- **Critério deliberadamente conservador.** Exigir zero erro em R e D pode reprovar uma classe cuja taxa real de erro esteja abaixo de 1%; o projeto aceita esse custo para evitar atribuições públicas erradas.
+- **Falsos "não encontrado".** Não são medidos com precisão: o revisor vê apenas os candidatos devolvidos pela chave.
+- **Momento da consulta.** O SOF muda com o tempo; as datas ficam nos resumos públicos.
+- **Alcance das estimativas.** Valem para contratos elegíveis dos 11 órgãos monitorados.
+- **Órgão por palavras.** A compatibilidade de órgão é heurística (hipótese H5).
+- **Pouco material para aditamentos.** Só 25 contratos elegíveis tinham termos coletados.
+- **Alcance da barreira.** Ela não detecta nomes de pessoas (P5) nem endereços sem as expressões introdutórias; telefone fixo é só alerta.
+- **Cópias de terceiros.** Clones, downloads, feeds e caches externos não são apagados pela reescrita do histórico.

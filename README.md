@@ -91,8 +91,9 @@ Para ativar: cadastre-se no portal de APIs da Prefeitura, inscreva a aplicação
 
 - Fornecedores pessoas físicas: nome e CPF nunca são republicados.
 - Números de CPF são removidos de **todos** os textos publicados (nomes de MEI do tipo "NOME 12345678900", descrições de objeto, termos aditivos, títulos de documentos), no coletor e novamente no navegador. Nomes de empresas e CNPJs são mantidos.
-- **Barreira de publicação independente:** [`coletor/privacy_gate.py`](coletor/privacy_gate.py) não reutiliza o código do coletor. Ele varre todos os arquivos que seriam publicados (dados, diagnósticos e o site montado) à procura de CPFs válidos em qualquer formatação (pontuação variada, espaços especiais, dígitos Unicode, rótulos como "C.P.F. nº"). Se encontrar algum, interrompe o commit e a publicação. O relatório mascara os dígitos.
+- **Barreira de publicação independente:** [`coletor/privacy_gate.py`](coletor/privacy_gate.py) não reutiliza o código do coletor. Ela varre todos os arquivos que seriam publicados (dados, diagnósticos, resumo da validação, documentação e o site montado) e interrompe o commit e a publicação se encontrar: CPF em qualquer formato (inclusive inválido, incompleto ou parcialmente mascarado), RG e outros documentos pessoais, e-mail de provedor pessoal, celular, dados bancários ou PIX, ou endereço introduzido por "residente e domiciliado". Telefone fixo gera só alerta. O relatório nunca mostra o dado encontrado, só o formato (dígitos como `#`, letras como `x`).
 - Pedidos do SP 156 só são usados de forma agregada; endereços individuais não são publicados.
+- **Validação:** planilhas de revisão (que contêm candidatos do SOF com valores), respostas do algoritmo e vereditos não ficam no repositório público; o repositório guarda só o protocolo, as sementes, os hashes de compromisso e, nas rodadas novas, um pacote cifrado. Detalhes em [`VALIDACAO.md`](VALIDACAO.md).
 - Pedidos de remoção ou correção: [issues](https://github.com/Fernandosr85/fiscaliza-sp/issues).
 
 ## Alertas no Telegram (opcional)

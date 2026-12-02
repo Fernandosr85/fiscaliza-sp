@@ -1,4 +1,4 @@
-"""Build the two validation samples for the PNCP x SOF identity matcher (protocol in VALIDACAO.md).
+"""Build the validation samples for the PNCP x SOF identity matcher (protocol in VALIDACAO.md).
 
 Representative sample (R): eligible contracts stratified by agency (proportional allocation with a
 per-agency floor), drawn deterministically from a public seed. Its weights allow population estimates.
@@ -7,11 +7,15 @@ Hard-case sample (D): contracts chosen because they are hard to match (several S
 contracts, amendments, value divergences, other ambiguities). It is used for error analysis only and
 never mixed with R.
 
-Outputs in validacao/:
-  revisao_representativa.csv, revisao_dificil.csv  blind review sheets: SOF candidates are listed, but
-                                                    not which one the matcher chose
-  resultado_algoritmo.json                          the matcher's answer for every sampled contract
-  amostras.json                                     seed, snapshot, allocation, quotas and shortfalls
+Extension sample (F): a fixed number of contracts classified 'forte', drawn with equal probability
+outside R and D. It is the sample criterion A1 is evaluated on for that class.
+
+Outputs
+  public (validacao/):  amostras.json or amostra_forte.json: seed, design, sampled ids and SHA-256
+                        commitments of the restricted files
+  restricted (--restrito, never inside the repository): blind review sheets (they list the SOF
+                        candidates, with amounts, but not which one the matcher chose) and the matcher's
+                        answers. The workflow encrypts this folder with validacao/chave_publica.pem.
 """
 import argparse
 import csv
@@ -43,6 +47,10 @@ CANDIDATE_FIELDS = ("codContrato", "numOriginalContrato", "anoContrato", "txtDes
                     "txtDescricaoModalidade", "valPrincipal", "valAditamentos", "valReajustes",
                     "valTotalEmpenhado", "valAnuladoEmpenho", "valEmpenhadoLiquido", "valLiquidado", "valPago")
 REVIEW_COLUMNS = ["codigo_sof_correto", "evidencia_url", "evidencia_descricao", "revisor", "data_revisao", "observacao"]
+RESTRICTED_SHEETS = ("revisao_representativa.csv", "revisao_dificil.csv", "revisao_forte.csv")
+SUMMARIES = {"rd": "amostras.json", "forte": "amostra_forte.json"}
+FORTE_SIZE = 320  # fixed before any verdict: 300 + 20 reserve for undetermined cases (VALIDACAO.md 5.6)
+FROZEN_FILES = ("pagamentos.py", "politica_sof.json")
 
 
 def log(*a):
@@ -243,11 +251,11 @@ def write_sheet(path: Path, rows: list):
         w.writerows(rows)
 
 
-def reviewed_rows(out_dir: Path) -> int:
+def reviewed_rows(folder: Path) -> int:
     """Rows that already carry any reviewer input; such work must never be overwritten silently."""
     count = 0
-    for name in ("revisao_representativa.csv", "revisao_dificil.csv"):
-        path = out_dir / name
+    for name in RESTRICTED_SHEETS:
+        path = folder / name
         if path.exists():
             with path.open(encoding="utf-8-sig", newline="") as f:
                 count += sum(any((row.get(c) or "").strip() for c in REVIEW_COLUMNS)
@@ -255,8 +263,26 @@ def reviewed_rows(out_dir: Path) -> int:
     return count
 
 
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_restricted(restricted_dir: Path, sheets: dict, results_name: str, algo: list) -> dict:
+    """Write review sheets and the matcher's answers to the restricted folder; return SHA-256 commitments.
+
+    The commitments are published, so anyone can later check that the sealed files were not changed after
+    the reviewers' verdicts were opened."""
+    restricted_dir.mkdir(parents=True, exist_ok=True)
+    for name, rows in sheets.items():
+        write_sheet(restricted_dir / name, rows)
+    (restricted_dir / results_name).write_text(json.dumps(algo, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {name: sha256_file(restricted_dir / name) for name in [*sheets, results_name]}
+
+
 def build(records: list, sof, seed: str, when: str, max_lookups: int, deadline, clock=time.monotonic,
-          out_dir: Path = OUT_DIR, snapshot: dict | None = None) -> dict:
+          out_dir: Path = OUT_DIR, snapshot: dict | None = None, restricted_dir: Path | None = None) -> dict:
+    """Representative (R) and hard-case (D) samples. Public summary goes to out_dir, the rest to restricted_dir."""
+    restricted_dir = restricted_dir or out_dir
     eligible = [r for r in records if pagamentos.eligible(r)]
     prober = Prober(sof, when, max_lookups, deadline, clock)
     sample_r, design = representative(eligible, seed)
@@ -275,10 +301,8 @@ def build(records: list, sof, seed: str, when: str, max_lookups: int, deadline, 
     for r, cat, (result, items), cats in picked:
         rows_d.append(sheet_row("D", cat, None, r, items))
         algo.append(algorithm_entry("D", cat, None, r, result, items, cats))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    write_sheet(out_dir / "revisao_representativa.csv", rows_r)
-    write_sheet(out_dir / "revisao_dificil.csv", rows_d)
-    (out_dir / "resultado_algoritmo.json").write_text(json.dumps(algo, ensure_ascii=False, indent=1), encoding="utf-8")
+    commitments = write_restricted(restricted_dir, {"revisao_representativa.csv": rows_r, "revisao_dificil.csv": rows_d},
+                                   "resultado_algoritmo.json", algo)
     summary = {
         "semente": seed, "consulta_sof_em": when, "versao_cruzamento": pagamentos.SOF_VERSION,
         **(snapshot or {}),
@@ -287,25 +311,72 @@ def build(records: list, sof, seed: str, when: str, max_lookups: int, deadline, 
                            "estratos": design, "nao_consultados": missing_r},
         "dificil": {"cotas": HARD_QUOTAS, "obtido": {c: sum(1 for x in picked if x[1] == c) for c in HARD_QUOTAS},
                     "faltaram": shortfall, "contratos_examinados": scanned, "antigo_significa": f"assinatura antes de {OLD_BEFORE}"},
+        "ids": {"R": [r["id"] for r, _, _ in sample_r], "D": [x[0]["id"] for x in picked]},
+        "compromissos_sha256": commitments,
         "consultas_sof": prober.done, "erros_sof": prober.errors,
     }
-    (out_dir / "amostras.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / SUMMARIES["rd"]).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    return summary
+
+
+def build_forte(records: list, sof, seed: str, when: str, size: int, exclude: set, max_lookups: int, deadline,
+                clock=time.monotonic, out_dir: Path = OUT_DIR, snapshot: dict | None = None,
+                restricted_dir: Path | None = None) -> dict:
+    """Fixed-size extension sample (F) of the 'forte' class: equal-probability draw from that class.
+
+    Eligible contracts outside R and D are screened in a seeded random order and classified; the first
+    `size` classified as 'forte' form the sample. Screening a random permutation and keeping the first
+    `size` members of a class yields a simple random sample of that class (as classified on the query
+    date), so the binomial model of criterion A1 applies. The size is fixed before any verdict."""
+    restricted_dir = restricted_dir or out_dir
+    eligible = [r for r in records if pagamentos.eligible(r) and r["id"] not in exclude]
+    prober = Prober(sof, when, max_lookups, deadline, clock)
+    rows, algo, screened = [], [], {}
+    for r in sorted(eligible, key=lambda r: draw_key(seed + "|F", r["id"])):
+        if len(rows) >= size or prober.exhausted:
+            break
+        probe = prober.probe(r)
+        if not probe:
+            continue
+        result, items = probe
+        screened[result["status"]] = screened.get(result["status"], 0) + 1
+        if result["status"] == "forte":
+            rows.append(sheet_row("F", r["orgao_cnpj"], None, r, items))
+            algo.append(algorithm_entry("F", r["orgao_cnpj"], None, r, result, items))
+    commitments = write_restricted(restricted_dir, {"revisao_forte.csv": rows}, "resultado_algoritmo_forte.json", algo)
+    summary = {
+        "semente": seed, "consulta_sof_em": when, "versao_cruzamento": pagamentos.SOF_VERSION, **(snapshot or {}),
+        "classe": "forte", "tamanho_fixado": size, "tamanho_obtido": len(rows),
+        "populacao_triavel": len(eligible), "excluidos_por_estarem_em_R_ou_D": len(exclude),
+        "triados_por_situacao": screened, "ids": [x["id"] for x in algo],
+        "compromissos_sha256": commitments, "consultas_sof": prober.done, "erros_sof": prober.errors,
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / SUMMARIES["forte"]).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     return summary
 
 
 def main(argv=None, sof=None) -> int:
     p = argparse.ArgumentParser(description="Sorteia as amostras de validação do cruzamento PNCP × SOF.")
+    p.add_argument("--tipo", choices=("rd", "forte"), default="rd",
+                   help="rd: amostras representativa (R) e difícil (D); forte: extensão de tamanho fixo da classe forte (F)")
     p.add_argument("--semente", required=True)
     p.add_argument("--dados", type=Path, default=collect.DATA_DIR / "contratos.json")
-    p.add_argument("--saida", type=Path, default=OUT_DIR)
+    p.add_argument("--saida", type=Path, default=OUT_DIR, help="pasta pública (resumo e compromissos)")
+    p.add_argument("--restrito", type=Path, required=True, help="pasta fora do repositório para planilhas e resultados")
+    p.add_argument("--tamanho-forte", type=int, default=FORTE_SIZE)
     p.add_argument("--max-consultas", type=int, default=3000)
     p.add_argument("--tempo-max", type=float, default=55, help="minutos")
-    p.add_argument("--substituir-revisao", action="store_true",
-                   help="sobrescreve planilhas já revisadas (registre o motivo no VALIDACAO.md)")
+    p.add_argument("--substituir", action="store_true",
+                   help="refaz um sorteio já registrado (registre o motivo no VALIDACAO.md)")
     a = p.parse_args(argv)
-    done = reviewed_rows(a.saida)
-    if done and not a.substituir_revisao:
-        log(f"{done} linha(s) já revisada(s) em {a.saida}; nada foi alterado. Um novo sorteio exige "
+    if a.restrito.resolve().is_relative_to(ROOT.resolve()):
+        log("A pasta restrita não pode ficar dentro do repositório público.")
+        return 4
+    done = reviewed_rows(a.restrito)
+    if (done or (a.saida / SUMMARIES[a.tipo]).exists()) and not a.substituir:
+        log(f"Sorteio '{a.tipo}' já registrado ({done} linha(s) revisada(s)); nada foi alterado. Refazer exige "
             "registrar no VALIDACAO.md por que a amostra anterior foi descartada.")
         return 3
     if sof is None:
@@ -320,12 +391,20 @@ def main(argv=None, sof=None) -> int:
         return 1
     deadline = sof.clock() + a.tempo_max * 60 if a.tempo_max > 0 else None
     here = Path(__file__).resolve().parent
-    snapshot = {"base_gerada_em": data.get("gerado_em"), "commit": os.environ.get("GITHUB_SHA", ""),
-                # commit ids change if history is rewritten; file hashes keep the frozen matcher verifiable
-                "sha256_codigo": {n: hashlib.sha256((here / n).read_bytes()).hexdigest()
-                                  for n in ("pagamentos.py", "collect.py", "politica_sof.json")}}
-    summary = build(data["registros"], sof, a.semente, collect.today_sp().isoformat(), a.max_consultas, deadline,
-                    sof.clock, a.saida, snapshot)
+    # commit ids change if history is rewritten; hashes of the files that decide the classification do not
+    snapshot = {"base_gerada_em": data.get("gerado_em"),
+                "sha256_codigo": {n: sha256_file(here / n) for n in FROZEN_FILES}}
+    when = collect.today_sp().isoformat()
+    if a.tipo == "forte":
+        rd = json.loads((a.saida / SUMMARIES["rd"]).read_text(encoding="utf-8"))
+        exclude = set(rd["ids"]["R"]) | set(rd["ids"]["D"])
+        summary = build_forte(data["registros"], sof, a.semente, when, a.tamanho_forte, exclude, a.max_consultas,
+                              deadline, sof.clock, a.saida, snapshot, a.restrito)
+        log(f"F={summary['tamanho_obtido']}/{summary['tamanho_fixado']}", json.dumps(summary["triados_por_situacao"]),
+            f"consultas={summary['consultas_sof']} erros={summary['erros_sof']}")
+        return 0 if summary["tamanho_obtido"] == summary["tamanho_fixado"] else 2
+    summary = build(data["registros"], sof, a.semente, when, a.max_consultas, deadline, sof.clock, a.saida, snapshot,
+                    a.restrito)
     log(json.dumps({k: summary[k] for k in ("consultas_sof", "erros_sof")}, ensure_ascii=False),
         f"R={summary['representativa']['tamanho_obtido']}", f"D={summary['dificil']['obtido']}",
         f"faltaram={summary['dificil']['faltaram']}")
