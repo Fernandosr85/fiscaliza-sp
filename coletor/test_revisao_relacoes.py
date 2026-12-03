@@ -95,6 +95,17 @@ class ListReviewTests(unittest.TestCase):
         doc = sheet([["TERMO DE ADITAMENTO Nº 205/SME/2026 - TERMO DE CONTRATO 348/SME/2024", "6016.2026/0037169-0", "1000"]])
         self.assertEqual(rr.review_row(ROW, [doc])["nivel"], "relacao_divergente")
 
+    def test_web_list_with_two_digit_year_and_joined_unit_tag(self):
+        row = dict(ROW, orgao="SMSUB - SUBPREFEITURA CAPELA DO SOCORRO", numero_contrato_pncp="00045",
+                   processo="6057.2024/0002656-9",
+                   candidatos_sof="cod 28297 | nº 045/SUB-CS/2024 | Capela | principal 670.460,66 | e")
+        text = ("CONTRATADA : OUTRA EMPRESA LTDA TERMO DE CONTRATO N°45/SUBCS/24 PROCESSO: 6057.2024/0002656-9 "
+                "OBJETO: reforma do deck CONTRATADA: MACOR VALOR DO CONTRATO: R$ 670.460,66 "
+                "TERMO DE CONTRATO N°46/SUBCS/24 PROCESSO: 6057.2024/0002921-5 data 12/08/24")
+        doc = {"id": "SUB-CS-repositorio", "url": "https://example.gov.br/p", "titulo": "Repositório",
+               "paginas": [{"n": 1, "metodo": "texto", "texto": text}]}
+        self.assertEqual(rr.review_row(row, [doc])["proposta"], "28297")
+
     def test_money_parsing(self):
         self.assertEqual(rr.money("15.399,96"), rr.money("15399.96"))
         self.assertEqual(rr.money("45000"), rr.money("45.000,00"))

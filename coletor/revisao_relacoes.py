@@ -81,6 +81,8 @@ def records(doc: dict):
     for page in doc.get("paginas", []):
         # typed or OCR'd lists sometimes carry a letter O inside numbers ('034/SMC-G/2O25-A')
         text = re.sub(r"(?<=\d)[Oo](?=\d)", "0", rd.normalise(page.get("texto", "")))
+        # two-digit years after a unit tag ('45/SUBCS/24', web lists of the Subprefeituras); dates are untouched
+        text = re.sub(r"(?<=[A-Za-z]/)(\d{2})(?![\d/])", r"20\1", text)
         if page.get("metodo") == "planilha":
             rows = []
             for line in text.splitlines():  # a cell with line breaks continues its row on the next lines
@@ -101,10 +103,11 @@ def records(doc: dict):
 
 
 def tag_set(tags) -> set:
-    """Tags for the series check: compound tags split ('SMC-G' -> SMC, G), known typos corrected."""
+    """Tags for the series check: compound tags split ('SMC-G' -> SMC, G) and joined ('SUB-CS' -> SUBCS),
+    known typos corrected."""
     out = set()
     for t in tags:
-        for part in [t, *t.split("-")]:
+        for part in [t, *t.split("-"), t.replace("-", "")]:
             part = TAG_ALIASES.get(part.upper(), part.upper())
             if len(part) >= 2:
                 out.add(part)
