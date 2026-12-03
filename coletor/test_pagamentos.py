@@ -203,7 +203,9 @@ class PagamentosTests(unittest.TestCase):
                               {"inicio": "2021-01-01", "fim": "2026-12-01"}, collect.DEFAULT_SITE_URL, [])
         sof = FakeSof(lambda p: [{"lstContratos": [TURISMO]}])
         pol = out / "politica_sof.json"
-        pol.write_text(json.dumps({"exibir": policy}), encoding="utf-8")
+        approval = {"versao_matcher": collect.SOF_MATCHER_VERSION, "sha256_pagamentos": collect.matcher_fingerprint(),
+                    "registro": "VALIDACAO.md (teste)"}
+        pol.write_text(json.dumps({"exibir": policy, **({"aprovacao": approval} if policy else {})}), encoding="utf-8")
         old, collect.SOF_POLICY_FILE = collect.SOF_POLICY_FILE, pol
         try:
             self.assertEqual(pagamentos.main(["--saida", d], sof=sof), 0)
@@ -247,9 +249,108 @@ class PagamentosTests(unittest.TestCase):
             self.assertEqual(collect.sof_display_policy(Path(d) / "missing.json"), [])
 
     def test_repository_policy_starts_empty_until_validation(self):
-        # Changing this requires a VALIDACAO.md entry showing criteria A1 and A2 were met.
+        # Changing this requires a VALIDACAO.md entry showing criteria A1, A2 and A3 were met.
         self.assertEqual(collect.sof_display_policy(), [])
 
+    def test_display_fails_closed_without_a_matching_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            pol, src = Path(d) / "p.json", Path(d) / "pagamentos.py"
+            src.write_text("# matcher v4\n", encoding="utf-8")
+            good = {"versao_matcher": collect.SOF_MATCHER_VERSION, "sha256_pagamentos": collect.matcher_fingerprint(src),
+                    "registro": "VALIDACAO.md, seção 6"}
+            cases = [({"exibir": ["forte"]}, "aprovação"),
+                     ({"exibir": ["forte"], "aprovacao": dict(good, versao_matcher=3)}, "versão 3"),
+                     ({"exibir": ["forte"], "aprovacao": dict(good, sha256_pagamentos="0" * 64)}, "código do cruzamento mudou")]
+            for policy, reason in cases:
+                pol.write_text(json.dumps(policy), encoding="utf-8")
+                st = collect.sof_policy_status(pol, src)
+                self.assertEqual((st["pedido"], st["exibir"]), (["forte"], []))
+                self.assertIn(reason, st["suspenso"])
+            pol.write_text(json.dumps({"exibir": ["forte"], "aprovacao": good}), encoding="utf-8")
+            self.assertEqual(collect.sof_policy_status(pol, src), {"pedido": ["forte"], "exibir": ["forte"], "suspenso": None})
+            src.write_text("# matcher v4, one comment changed\n", encoding="utf-8")  # any edit suspends display
+            self.assertEqual(collect.sof_display_policy(pol, src), [])
+
+    def test_suspension_reason_reaches_the_published_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            pol = out / "politica_sof.json"
+            pol.write_text(json.dumps({"exibir": ["forte"]}), encoding="utf-8")
+            old, collect.SOF_POLICY_FILE = collect.SOF_POLICY_FILE, pol
+            try:
+                rec = dict(RECORD, publicacao="2026-11-28",
+                           sof={"v": collect.SOF_MATCHER_VERSION, "status": "forte", "em": "2026-12-01", "pago": 5.0, "codigo": 1})
+                collect.write_outputs(out, [rec], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-12-01"},
+                                      collect.DEFAULT_SITE_URL, [])
+            finally:
+                collect.SOF_POLICY_FILE = old
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["pagamentos_exibidos"], [])
+            self.assertIn("aprovação", data["pagamentos_suspensos"])
+            self.assertIn("aprovação", meta["pagamentos_sof"]["suspenso"])
+            self.assertNotIn("pago", data["registros"][0]["sof"])
+
+    def test_older_matcher_results_are_never_displayed(self):
+        s = {"v": collect.SOF_MATCHER_VERSION - 1, "status": "forte", "pago": 5.0, "codigo": 1}
+        self.assertNotIn("pago", collect.public_sof(s, ["forte"]))
+
+    def test_repository_policy_is_consistent(self):
+        # A non-empty policy must carry an approval for the matcher as it is in this commit.
+        st = collect.sof_policy_status()
+        self.assertIsNone(st["suspenso"])
+        self.assertEqual(st["pedido"], st["exibir"])
+        self.assertEqual(collect.sof_releases(), {})
+
+
+class QuarantineTests(unittest.TestCase):
+    SHOWN = {"v": pagamentos.SOF_VERSION, "status": "forte", "em": "2026-11-01", "codigo": 101, "numero": "046/SMC-G/2024",
+             "ano": 2024, "principal": 15399.96, "pago": 9000.0}
+
+    def test_same_attribution_passes(self):
+        new = dict(self.SHOWN, em="2026-12-01", pago=10000.0)  # payments move; the attribution does not
+        self.assertNotIn("quarentena", pagamentos.guard_change(self.SHOWN, new, "x", "2026-12-01", {}))
+
+    def test_changed_or_lost_attribution_is_quarantined_and_withheld(self):
+        other = dict(self.SHOWN, codigo=202, em="2026-12-01")
+        q = pagamentos.guard_change(self.SHOWN, other, "x", "2026-12-01", {})["quarentena"]
+        self.assertEqual((q["desde"], q["motivo"], q["anterior"]["codigo"]), ("2026-12-01", "mudou: codigo", 101))
+        self.assertNotIn("pago", collect.public_sof(other, ["forte"]))
+        lost = pagamentos.guard_change(self.SHOWN, {"v": pagamentos.SOF_VERSION, "status": "nao_encontrado"}, "x",
+                                       "2026-12-01", {})
+        self.assertIn("deixou de existir", lost["quarentena"]["motivo"])
+        value = pagamentos.guard_change(self.SHOWN, dict(self.SHOWN, principal=15400.0), "x", "2026-12-01", {})
+        self.assertEqual(value["quarentena"]["motivo"], "mudou: principal")
+
+    def test_quarantine_persists_until_a_matching_release(self):
+        held = dict(self.SHOWN, codigo=202, quarentena={"desde": "2026-12-01", "motivo": "mudou: codigo", "anterior": {}})
+        stripped = collect.public_sof(held, ["forte"])  # what the next run reads back from the public file
+        again = pagamentos.guard_change(stripped, dict(self.SHOWN, codigo=202), "x", "2026-12-08", {})
+        self.assertIn("quarentena", again)
+        wrong = {("x", 999): {"data": "2026-12-09", "revisor": "Fernando"}}
+        self.assertIn("quarentena", pagamentos.guard_change(stripped, dict(self.SHOWN, codigo=202), "x", "2026-12-09", wrong))
+        ok = {("x", 202): {"data": "2026-12-09", "revisor": "Fernando"}}
+        freed = pagamentos.guard_change(stripped, dict(self.SHOWN, codigo=202), "x", "2026-12-09", ok)
+        self.assertNotIn("quarentena", freed)
+        self.assertEqual(freed["liberado"], {"data": "2026-12-09", "revisor": "Fernando"})
+        old_release = {("x", 202): {"data": "2026-11-30", "revisor": "Fernando"}}  # older than the change
+        self.assertIn("quarentena", pagamentos.guard_change(stripped, dict(self.SHOWN, codigo=202), "x", "2026-12-09", old_release))
+
+    def test_release_entries_need_reviewer_date_and_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "l.json"
+            p.write_text(json.dumps({"liberacoes": [{"id": "x", "codigo": 202, "data": "2026-12-09", "revisor": "Fernando"}]}),
+                         encoding="utf-8")
+            with self.assertRaises(ValueError):
+                collect.sof_releases(p)
+            p.write_text(json.dumps({"liberacoes": [{"id": "x", "codigo": "202", "data": "2026-12-09", "revisor": "Fernando",
+                                                     "evidencia": "https://pncp.gov.br/x"}]}), encoding="utf-8")
+            self.assertIn(("x", 202), collect.sof_releases(p))
+
+    def test_coverage_counts_quarantine_and_excludes_it_from_displayed(self):
+        recs = [{"sof": dict(self.SHOWN)}, {"sof": dict(self.SHOWN, quarentena={"desde": "2026-12-01"})}]
+        cov = collect.sof_coverage(recs, ["forte"])
+        self.assertEqual((cov["forte"], cov["em_quarentena"], cov["exibidos"]), (2, 1, 1))
 
 if __name__ == "__main__":
     unittest.main()

@@ -291,22 +291,53 @@ def plan(records: list, today: dt.date, approved=()) -> list:
     return never + stale
 
 
+GUARD_FIELDS = ("codigo", "numero", "ano", "principal")  # what identifies the attribution shown on the site
+
+
+def guard_change(prev, new: dict, rid: str, when: str, releases: dict) -> dict:
+    """Quarantine an attribution that changed after being shown, until a person releases it.
+
+    A previous result that kept its chosen record (only displayed ones do) is compared field by field with
+    the new lookup of the same matcher version. A different code, number, year or principal, or the loss of
+    the chosen record, puts the new result in quarantine: public_sof then withholds its amounts. A release
+    in sof_liberacoes.json for this contract and the new code lifts it."""
+    q = (prev or {}).get("quarentena")
+    if prev and prev.get("v") == new.get("v") and prev.get("codigo") is not None:
+        if new.get("status") not in collect.SOF_DISPLAYABLE:
+            q = {"desde": when, "motivo": f"atribuição exibida antes deixou de existir (agora: {new.get('status')})",
+                 "anterior": {k: prev.get(k) for k in GUARD_FIELDS}}
+        else:
+            changed = [k for k in GUARD_FIELDS if prev.get(k) != new.get(k)]
+            if changed:
+                q = {"desde": when, "motivo": "mudou: " + ", ".join(changed),
+                     "anterior": {k: prev.get(k) for k in GUARD_FIELDS}}
+    if q:
+        release = releases.get((rid, new.get("codigo"))) if new.get("codigo") is not None else None
+        if release and release["data"] >= q["desde"]:
+            new["liberado"] = {"data": release["data"], "revisor": release["revisor"]}
+        else:
+            new["quarentena"] = q
+    return new
+
+
 def run(records: list, sof: Sof, today: dt.date, limit: int, deadline: float | None, clock=time.monotonic,
-        approved=()) -> dict:
+        approved=(), releases=None) -> dict:
     stats = {"consultados": 0, "forte": 0, "forte_ressalva": 0, "provavel": 0, "conflito": 0, "ambiguo": 0,
-             "inconclusivo": 0, "nao_encontrado": 0, "empenho": 0, "erros": 0}
+             "inconclusivo": 0, "nao_encontrado": 0, "empenho": 0, "erros": 0, "quarentena": 0}
     when = today.isoformat()
+    releases = collect.sof_releases() if releases is None else releases
     for r in plan(records, today, approved)[:limit]:
         if (deadline is not None and clock() >= deadline) or sof.unavailable:
             break
         try:
-            r["sof"] = lookup(sof, r, when)
+            r["sof"] = guard_change(r.get("sof"), lookup(sof, r, when), r["id"], when, releases)
         except Exception as exc:  # keep going; the contract is retried next run
             stats["erros"] += 1
             log(f"  {r['id']}: {exc}")
             continue
         stats["consultados"] += 1
         stats[r["sof"]["status"]] += 1
+        stats["quarentena"] += bool(r["sof"].get("quarentena"))
         if stats["consultados"] % 200 == 0:
             log(f"SOF: {stats}")
     return stats

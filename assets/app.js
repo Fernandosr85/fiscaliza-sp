@@ -189,11 +189,14 @@
   const scrubName = v => scrubCpf(String(v ?? '').replace(/\s*\b\d{11}\b/g, '')).trim();
   // Payments are shown only for match classes approved in VALIDACAO.md (listed by the collector in
   // DB.pagamentos_exibidos, from coletor/politica_sof.json) and only when the record carries the amounts.
-  const sofOk = r => !!(r.sof && r.sof.v === 4 && (DB.pagamentos_exibidos || []).includes(r.sof.status) && typeof r.sof.pago === 'number');
+  // A record in quarantine (its attribution changed after being shown) never shows amounts.
+  const sofOk = r => !!(r.sof && r.sof.v === 4 && !r.sof.quarentena && (DB.pagamentos_exibidos || []).includes(r.sof.status) && typeof r.sof.pago === 'number');
   const pctPaid = r => sofOk(r) && typeof r._v === 'number' && r._v > 0 ? r.sof.pago / r._v : null;
   function sofState(r) {
     const s = r.sof;
     if (!s || s.v !== 4) return ['Em consulta', 'cruzamento com o SOF em andamento'];
+    if (s.quarentena) return ['Em reconferência', `a correspondência com o SOF mudou depois de ser exibida (${s.quarentena.motivo || 'alteração'}, em ${dateBR(s.quarentena.desde)}); os valores ficam ocultos até nova conferência em documento oficial`];
+    if (DB.pagamentos_suspensos && (DB.pagamentos_exibidos || []).length === 0 && ['forte', 'forte_ressalva', 'provavel'].includes(s.status)) return ['Em validação', 'a exibição de valores do SOF está suspensa até nova aprovação do cruzamento'];
     const T = {
       nao_encontrado: ['Não localizado', `sem registro no SOF para este processo e empresa (consulta em ${dateBR(s.em)})`],
       forte: ['Em validação', 'há um registro no SOF com o mesmo número de contrato; os valores serão exibidos depois que este tipo de correspondência for aprovado na validação por amostragem'],

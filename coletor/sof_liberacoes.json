@@ -1,0 +1,4 @@
+{
+  "liberacoes": [],
+  "nota": "Releases of SOF attributions put in quarantine because they changed after being shown on the site (pagamentos.guard_change). One entry per contract and new SOF code, added only after a person checked an official document: {\"id\": PNCP contract id, \"codigo\": SOF code, \"data\": YYYY-MM-DD, \"revisor\": name, \"evidencia\": URL of the document}."
+}

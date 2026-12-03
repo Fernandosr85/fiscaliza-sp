@@ -1,4 +1,4 @@
 {
   "exibir": [],
-  "nota": "SOF match statuses whose amounts the site and the open data publish. A status is added here only after it passes the approval criteria in VALIDACAO.md (criterion A1, representative sample, and A2, hard-case sample), in a commit that cites the ledger entry. Allowed values: forte, forte_ressalva, provavel."
+  "nota": "SOF match statuses whose amounts the site and the open data publish. A status is added here only after it passes the approval criteria in VALIDACAO.md (A1 on the fixed-size sample, A2 on the hard cases, A3 on the representative sample), in a commit that cites the ledger entry. A non-empty 'exibir' needs an 'aprovacao' block: {\"versao_matcher\": 4, \"sha256_pagamentos\": SHA-256 of coletor/pagamentos.py as approved, \"registro\": ledger entry}. Without it, or if pagamentos.py changes afterwards, the collector shows nothing (collect.sof_policy_status). Allowed values: forte, forte_ressalva, provavel."
 }

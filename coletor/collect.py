@@ -19,6 +19,7 @@ import argparse
 import csv
 import datetime as dt
 import io
+import hashlib
 import json
 import os
 import re
@@ -645,7 +646,11 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
                   site_url: str, errors: list, generated: dt.datetime | None = None,
                   pending_windows: list | None = None, sof_policy: list | None = None):
     generated = generated or dt.datetime.now(dt.timezone.utc)
-    approved = sof_display_policy() if sof_policy is None else list(sof_policy)
+    if sof_policy is None:
+        status = sof_policy_status()
+        approved, suspended = status["exibir"], status["suspenso"]
+    else:
+        approved, suspended = list(sof_policy), None
     records = sort_records([sanitize_record(r) for r in records])
     for r in records:
         if r.get("sof"):
@@ -661,6 +666,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "total": len(records),
         "avisos": errors,
         "pagamentos_exibidos": approved,
+        "pagamentos_suspensos": suspended,
         "registros": records,
     }
     per_org = {}
@@ -674,7 +680,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "orgaos_consultados": len(orgs),
         "contratos_por_orgao": per_org,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
-        "pagamentos_sof": sof_coverage(records, approved),
+        "pagamentos_sof": {**sof_coverage(records, approved), "suspenso": suspended},
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
         "janelas_pendentes": pending_windows or [],
         "erros": errors,
@@ -705,22 +711,69 @@ SOF_CHOSEN_KEYS = ("principal", "aditamentos", "reajustes", "empenhado_total", "
                    "liquidado", "pago", "codigo", "numero", "modalidade", "evidencia")
 
 
-def sof_display_policy(path: Path | None = None) -> list:
-    """Statuses approved for display (VALIDACAO.md). Missing file means nothing is approved."""
+SOF_MATCHER_FILE = Path(__file__).with_name("pagamentos.py")
+SOF_RELEASES_FILE = Path(__file__).with_name("sof_liberacoes.json")
+
+
+def matcher_fingerprint(path: Path | None = None) -> str:
+    """SHA-256 of the matcher's source. Any edit, even a comment, suspends display until re-approved."""
+    return hashlib.sha256((path or SOF_MATCHER_FILE).read_bytes()).hexdigest()
+
+
+def sof_policy_status(path: Path | None = None, matcher: Path | None = None) -> dict:
+    """{'pedido': statuses requested, 'exibir': statuses actually displayed, 'suspenso': reason or None}.
+
+    Display fails closed: a request is honoured only with an approval block naming the matcher version in
+    use, the SHA-256 of pagamentos.py as it is now and the ledger entry that approved it."""
     path = path or SOF_POLICY_FILE
     try:
-        approved = json.loads(path.read_text(encoding="utf-8")).get("exibir") or []
+        policy = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return []
-    bad = [s for s in approved if s not in SOF_DISPLAYABLE]
+        return {"pedido": [], "exibir": [], "suspenso": None}
+    requested = list(policy.get("exibir") or [])
+    bad = [s for s in requested if s not in SOF_DISPLAYABLE]
     if bad:
         raise ValueError(f"{path.name}: these statuses cannot be displayed: {bad}")
-    return list(approved)
+    if not requested:
+        return {"pedido": [], "exibir": [], "suspenso": None}
+    ap = policy.get("aprovacao") or {}
+    if not all(ap.get(k) for k in ("versao_matcher", "sha256_pagamentos", "registro")):
+        reason = "política sem bloco de aprovação completo (versão, SHA-256 e registro no VALIDACAO.md)"
+    elif ap["versao_matcher"] != SOF_MATCHER_VERSION:
+        reason = f"aprovação é da versão {ap['versao_matcher']} do cruzamento; em uso: {SOF_MATCHER_VERSION}"
+    elif ap["sha256_pagamentos"] != matcher_fingerprint(matcher):
+        reason = "o código do cruzamento mudou depois da aprovação"
+    else:
+        return {"pedido": requested, "exibir": requested, "suspenso": None}
+    return {"pedido": requested, "exibir": [], "suspenso": reason}
+
+
+def sof_display_policy(path: Path | None = None, matcher: Path | None = None) -> list:
+    """Statuses whose amounts are displayed now (VALIDACAO.md). Missing file means nothing is approved."""
+    return sof_policy_status(path, matcher)["exibir"]
+
+
+def sof_releases(path: Path | None = None) -> dict:
+    """Human releases of quarantined attributions: {(contract id, SOF code): entry}."""
+    path = path or SOF_RELEASES_FILE
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8")).get("liberacoes") or []
+    except FileNotFoundError:
+        return {}
+    out = {}
+    for e in entries:
+        missing = [k for k in ("id", "codigo", "data", "revisor", "evidencia") if not e.get(k)]
+        if missing:
+            raise ValueError(f"{path.name}: release without {missing}: {e}")
+        out[(e["id"], int(e["codigo"]))] = e
+    return out
 
 
 def public_sof(s, approved):
-    """Amounts and the chosen record are published only for approved statuses; candidates lose their amounts."""
-    if not isinstance(s, dict) or s.get("status") in approved:
+    """Amounts and the chosen record are published only for approved statuses of the current matcher version
+    and never while the attribution is in quarantine; candidates lose their amounts."""
+    if not isinstance(s, dict) or (s.get("status") in approved and s.get("v") == SOF_MATCHER_VERSION
+                                   and not s.get("quarentena")):
         return s
     out = {k: v for k, v in s.items() if k not in SOF_CHOSEN_KEYS}
     if isinstance(out.get("candidatos"), list):
@@ -740,8 +793,10 @@ def sof_coverage(records, approved=()) -> dict:
         out["consultados"] += 1
         key = s.get("status") if s.get("v") == SOF_MATCHER_VERSION and s.get("status") in statuses else "em_revisao"
         out[key] += 1
+    out["em_quarentena"] = sum(1 for r in records if (r.get("sof") or {}).get("quarentena"))
     out["classes_exibidas"] = list(approved)
-    out["exibidos"] = sum(out[k] for k in approved)
+    out["exibidos"] = sum(1 for r in records if (s := r.get("sof")) and s.get("v") == SOF_MATCHER_VERSION
+                          and s.get("status") in approved and not s.get("quarentena"))
     return out
 
 
