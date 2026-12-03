@@ -1,0 +1,21 @@
+{
+  "contratos": 6,
+  "documentos": 6,
+  "documentos_por_origem": {
+    "relacao": 6
+  },
+  "documentos_por_status": {
+    "erro_download": 1,
+    "ok": 5
+  },
+  "documentos_por_tipo": {
+    "null": 1,
+    "texto": 5
+  },
+  "paginas": 5,
+  "paginas_por_metodo": {
+    "texto": 5
+  },
+  "contratos_sem_documento": 0,
+  "contratos_com_erro_de_listagem": 0
+}
