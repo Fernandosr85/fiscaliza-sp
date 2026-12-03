@@ -1,0 +1,41 @@
+{
+ "descricao": "Arquivos de contratos das amostras D e R indicados no Contratos.gov.br e a página de contratos da Secretaria de Governo.",
+ "documentos": [
+  {
+   "id": "CGOV-005-SPREGULA-2025-termo",
+   "url": "https://contratos.comprasnet.gov.br/storage/contrato/599211_00005_2025/NehwDXqqz4O8ILWYhwbZaVPIbCqtLgQ2bziaOeAl.pdf",
+   "titulo": "Contratos.gov.br - arquivo do contrato 00005/2025 (SP Regula)",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-90077-CAPELA-2025-ne",
+   "url": "https://sei.prefeitura.sp.gov.br/sei/documento_consulta_externa.php?id_acesso_externo=2755346&id_documento=148091466&infra_hash=67ad5122b398e45f4eee57b0dbdec1cb",
+   "titulo": "SEI (via Contratos.gov.br) - anexo da nota de empenho do contrato 90077/2025 (Capela do Socorro)",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-007-SVMA-2024-termo",
+   "url": "https://contratos.comprasnet.gov.br/storage/contrato/254984_00007_2024/JZJdoKlBGlpNCZqcpsUjlXIJaXFGOrUs0b3otDGo.pdf",
+   "titulo": "Contratos.gov.br - arquivo do contrato 00007/2024 (SVMA)",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-010-SVMA-2024-termo",
+   "url": "https://contratos.comprasnet.gov.br/storage/contrato/255075_00010_2024/nh7bxOLzz5mUf0CXKdJHfOr43nc7ZXvBi0amFxRJ.pdf",
+   "titulo": "Contratos.gov.br - arquivo do contrato 00010/2024 (SVMA)",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-098-SMSUB-2026-termo",
+   "url": "https://contratos.comprasnet.gov.br/storage/contrato/968353_00098_2026/UFFpDkXqzskuTSVXpPhX8krx7FiUGoudO3XoYRy6.pdf",
+   "titulo": "Contratos.gov.br - arquivo do contrato 00098/2026 (SMSUB)",
+   "origem": "contrato"
+  },
+  {
+   "id": "SGM-contratos",
+   "url": "https://prefeitura.sp.gov.br/web/governo/w/contratos-administrativos",
+   "titulo": "Contratos administrativos - Secretaria de Governo Municipal (página)",
+   "origem": "relacao"
+  }
+ ]
+}
