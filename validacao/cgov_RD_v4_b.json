@@ -1,0 +1,47 @@
+{
+ "descricao": "Contratos.gov.br: arquivos de sete contratos das amostras D e R.",
+ "documentos": [
+  {
+   "id": "CGOV-005-SPREGULA-2025-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/599211/arquivos",
+   "titulo": "Contratos.gov.br - contrato 599211 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-90077-CAPELA-2025-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/778379/arquivos",
+   "titulo": "Contratos.gov.br - contrato 778379 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-056-SGM-2024-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/407699/arquivos",
+   "titulo": "Contratos.gov.br - contrato 407699 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-006-SGM-2025-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/816596/arquivos",
+   "titulo": "Contratos.gov.br - contrato 816596 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-007-SVMA-2024-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/254984/arquivos",
+   "titulo": "Contratos.gov.br - contrato 254984 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-010-SVMA-2024-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/255075/arquivos",
+   "titulo": "Contratos.gov.br - contrato 255075 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-098-SMSUB-2026-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/968353/arquivos",
+   "titulo": "Contratos.gov.br - contrato 968353 - arquivos",
+   "origem": "relacao"
+  }
+ ]
+}
