@@ -86,6 +86,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(rep["orgaos"][0]["cnpj"], "11111111000111")
         self.assertEqual(rep["orgaos"][0]["contratos_desde_2021"], 3)
         self.assertEqual(rep["resumo"]["monitorados_sem_compras_no_periodo"], ["46395000000139"])
+        self.assertEqual(rep["resumo"]["compras_no_periodo"], 1)
 
     def test_resume_completes_only_missing_counts(self):
         p = {("202501", 8): [purchase("11111111000111", "SUBPREFEITURA A")]}

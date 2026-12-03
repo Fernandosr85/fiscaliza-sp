@@ -121,6 +121,9 @@ def count_contracts(api, cnpj: str, start: dt.date, end: dt.date) -> tuple[int, 
 
 def build_report(found: dict, others: dict, known: dict, counts: dict, in_base: dict, totals: Counter,
                  period: dict, warnings: list, generated: str) -> dict:
+    totals = Counter()  # from the per-body tallies, so a scan cut short by the time limit still adds up
+    for f in found.values():
+        totals.update(f.get("compras", Counter()))
     rows = []
     for cnpj in sorted(set(found) | set(known)):
         f = found.get(cnpj, {})
