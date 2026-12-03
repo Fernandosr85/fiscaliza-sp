@@ -87,6 +87,28 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(rep["orgaos"][0]["contratos_desde_2021"], 3)
         self.assertEqual(rep["resumo"]["monitorados_sem_compras_no_periodo"], ["46395000000139"])
 
+    def test_resume_completes_only_missing_counts(self):
+        p = {("202501", 8): [purchase("11111111000111", "SUBPREFEITURA A")]}
+        with tempfile.TemporaryDirectory() as tmp:
+            orgs = Path(tmp) / "orgaos.json"
+            orgs.write_text(json.dumps({"46395000000139": {"nome": "Município"}}))
+            out = Path(tmp) / "d.json"
+            args = ["--inicio-compras", "2025-01-01", "--inicio-contratos", "2025-01-01", "--fim", "2025-01-31",
+                    "--saida", str(out)]
+            with mock.patch.object(do, "ORGAOS_FILE", orgs), mock.patch.object(do, "META_FILE", Path(tmp) / "m.json"):
+                do.main(args, api=FakeApi(p, {"11111111000111": 3, "46395000000139": 9}))
+                rep = json.loads(out.read_text())
+                rep["orgaos"][1]["contratos_desde_2021"] = None  # as if time ran out before this count
+                out.write_text(json.dumps(rep))
+                api = FakeApi({}, {"46395000000139": 4})
+                do.main(args + ["--retomar"], api=api)
+                rep = json.loads(out.read_text())
+        self.assertFalse(any(u.endswith("/contratacoes/publicacao") for u, _ in api.calls))
+        by = {r["cnpj"]: r for r in rep["orgaos"]}
+        self.assertEqual(by["11111111000111"]["contratos_desde_2021"], 3)
+        self.assertEqual(by["46395000000139"]["contratos_desde_2021"], 4)
+        self.assertEqual(by["11111111000111"]["compras_no_periodo"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

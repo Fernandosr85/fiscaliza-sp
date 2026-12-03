@@ -13,6 +13,10 @@ on:
         description: "Início da varredura de compras (AAAA-MM-DD)"
         required: true
         default: "2025-01-01"
+      retomar:
+        description: "Só completar as contagens que ficaram nulas no diagnóstico já salvo"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,7 +41,7 @@ jobs:
       - name: Testes
         run: python -m unittest discover -s coletor -q
       - name: Varrer o PNCP
-        run: python coletor/descobrir_orgaos.py --inicio-compras "$INICIO" --tempo-max 180
+        run: python coletor/descobrir_orgaos.py --inicio-compras "$INICIO" --tempo-max 150 ${{ inputs.retomar && '--retomar' || '' }}
       - name: Conferir que nada além do diagnóstico mudou
         run: |
           git status --porcelain

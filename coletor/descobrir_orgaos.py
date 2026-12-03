@@ -167,7 +167,25 @@ def parse_args(argv=None):
     p.add_argument("--atraso", type=float, default=0.3)
     p.add_argument("--tempo-max", type=float, default=0, help="minutos (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DEFAULT_OUT)
+    p.add_argument("--retomar", action="store_true",
+                   help="reaproveita a varredura de compras do relatório em --saida e só completa as contagens nulas")
     return p.parse_args(argv)
+
+
+def load_previous(path: Path):
+    """Rebuild the purchase scan from an earlier report (for --retomar)."""
+    rep = json.loads(path.read_text(encoding="utf-8"))
+    found, counts = {}, {}
+    for r in rep["orgaos"]:
+        if r["compras_no_periodo"]:
+            found[r["cnpj"]] = {"razao_social": r["razao_social"], "compras": Counter(r["compras_por_modalidade"]),
+                                "unidades": {u["codigo"]: {"nome": u["nome"], "compras": u["compras"]}
+                                             for u in r["unidades"]}}
+        if r["contratos_desde_2021"] is not None:
+            counts[r["cnpj"]] = (r["contratos_desde_2021"], r["janelas_com_falha"])
+    others = {o["cnpj"]: {k: v for k, v in o.items() if k != "cnpj"} for o in rep["outros_poderes_municipais"]}
+    totals = Counter(rep["resumo"]["compras_por_modalidade"])
+    return found, others, totals, counts, list(rep["avisos"]), rep["periodo"]
 
 
 def main(argv=None, api=None) -> int:
@@ -182,19 +200,29 @@ def main(argv=None, api=None) -> int:
     except (OSError, ValueError):
         in_base = {}
     found, others, warnings, totals, counts = {}, {}, [], Counter(), {}
-    try:
-        totals = scan_purchases(api, a.inicio_compras, end, found, others, warnings, max_pages=a.max_paginas)
-    except OutOfTime:
-        warnings.append("tempo máximo atingido na varredura de compras; resultado parcial")
-    for cnpj in sorted(set(found) | set(known)):
+    period = {"compras": [a.inicio_compras.isoformat(), end.isoformat()],
+              "contratos": [a.inicio_contratos.isoformat(), end.isoformat()]}
+    if a.retomar:
+        found, others, totals, counts, warnings, period = load_previous(a.saida)
+        warnings = [w for w in warnings if "contagem de contratos" not in w]
+        end = dt.date.fromisoformat(period["contratos"][1])
+        start_c = dt.date.fromisoformat(period["contratos"][0])
+    else:
         try:
-            counts[cnpj] = count_contracts(api, cnpj, a.inicio_contratos, end)
+            totals = scan_purchases(api, a.inicio_compras, end, found, others, warnings, max_pages=a.max_paginas)
+        except OutOfTime:
+            warnings.append("tempo máximo atingido na varredura de compras; resultado parcial")
+            api.deadline = api.clock() + 30 * 60 if api.deadline is not None else None  # keep time to count
+        start_c = a.inicio_contratos
+    for cnpj in sorted(set(found) | set(known)):
+        if cnpj in counts:
+            continue
+        try:
+            counts[cnpj] = count_contracts(api, cnpj, start_c, end)
         except OutOfTime:
             warnings.append("tempo máximo atingido na contagem de contratos; contagens faltantes ficam nulas")
             break
-        log(f"{cnpj}: {counts[cnpj][0]} contratos desde {a.inicio_contratos}")
-    period = {"compras": [a.inicio_compras.isoformat(), end.isoformat()],
-              "contratos": [a.inicio_contratos.isoformat(), end.isoformat()]}
+        log(f"{cnpj}: {counts[cnpj][0]} contratos desde {start_c}")
     report = build_report(found, others, known, counts, in_base, totals, period, warnings,
                           dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     a.saida.parent.mkdir(parents=True, exist_ok=True)
