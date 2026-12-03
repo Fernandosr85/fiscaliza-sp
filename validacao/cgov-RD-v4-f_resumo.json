@@ -1,0 +1,20 @@
+{
+  "contratos": 2,
+  "documentos": 2,
+  "documentos_por_origem": {
+    "contrato": 2
+  },
+  "documentos_por_status": {
+    "ok": 2
+  },
+  "documentos_por_tipo": {
+    "pdf": 2
+  },
+  "paginas": 31,
+  "paginas_por_metodo": {
+    "ocr": 14,
+    "texto": 17
+  },
+  "contratos_sem_documento": 0,
+  "contratos_com_erro_de_listagem": 0
+}
