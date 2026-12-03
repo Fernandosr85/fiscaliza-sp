@@ -1,0 +1,23 @@
+{
+ "descricao": "Arquivos dos contratos 00046/2024, 00089/2025 e 00060/2025 indicados no Contratos.gov.br (amostra F v4).",
+ "documentos": [
+  {
+   "id": "CGOV-046-SMC-2024-termo",
+   "url": "https://contratos.comprasnet.gov.br/storage/contrato/421899_00046_2024/eRNylakbeykBmRR77G6jzbTr1xnQc23YCDHTl6lP.pdf",
+   "titulo": "Contratos.gov.br - arquivo do contrato 00046/2024 (Cultura)",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-089-SMC-2025-termo",
+   "url": "https://sei.prefeitura.sp.gov.br/sei/documento_consulta_externa.php?id_acesso_externo=2736386&id_documento=144156215&infra_hash=4c34ca811509d21320f040f951cc3198",
+   "titulo": "SEI (via Contratos.gov.br) - Contrato 089/SMC-G/2025-A",
+   "origem": "contrato"
+  },
+  {
+   "id": "CGOV-060-SME-2025-termo",
+   "url": "https://sei.prefeitura.sp.gov.br/sei/documento_consulta_externa.php?id_acesso_externo=2332065&id_documento=127260071&infra_hash=7b4c3f94e5c3a579664c30e0f2576038",
+   "titulo": "SEI (via Contratos.gov.br) - Termo de Contrato 60/SME/2025",
+   "origem": "contrato"
+  }
+ ]
+}
