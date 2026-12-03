@@ -1,0 +1,78 @@
+name: Ler documentos da amostra (revisão documental)
+
+# Manual only. Downloads the PNCP documents (contract, amendments, originating purchase) of the
+# contracts in a validation sample, extracts their text page by page (OCR for scanned pages) and
+# commits only an encrypted package plus a public summary with counts. Documents carry personal data
+# (names, CPFs, signatures): the text never reaches the repository unencrypted. See VALIDACAO.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      amostra:
+        description: "Arquivo público com a lista de ids da amostra"
+        required: true
+        default: "validacao/amostra_forte.json"
+      rotulo:
+        description: "Rótulo do pacote (letras, números, ponto, hífen)"
+        required: true
+        default: "documentos-F-v4"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: revisao-documental
+  cancel-in-progress: false
+
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      AMOSTRA: ${{ inputs.amostra }}
+      ROTULO: ${{ inputs.rotulo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Conferir entradas
+        run: |
+          [[ "$ROTULO" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Rótulo inválido." >&2; exit 1; }
+          [[ "$AMOSTRA" =~ ^validacao/[A-Za-z0-9._-]+\.json$ ]] && [ -f "$AMOSTRA" ] || { echo "Amostra inválida." >&2; exit 1; }
+      - name: Instalar leitores de PDF e OCR
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q poppler-utils tesseract-ocr tesseract-ocr-por
+          pip install -q reportlab pillow
+      - name: Testes
+        run: python -m unittest discover -s coletor -q
+      - name: Baixar e ler os documentos
+        run: python coletor/documentos_extrair.py --ids "$AMOSTRA" --saida "$RUNNER_TEMP/docs" --resumo "validacao/${ROTULO}_resumo.json" --tempo-max 300
+      - name: Barreira de privacidade (resumo público)
+        run: python coletor/privacy_gate.py "validacao/${ROTULO}_resumo.json"
+      - name: Lacrar o material
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p validacao/lacrado
+          name="validacao/lacrado/${ROTULO}"
+          tar -cJf "$RUNNER_TEMP/docs.tar.xz" -C "$RUNNER_TEMP/docs" .
+          openssl rand -hex 32 > "$RUNNER_TEMP/k.txt"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$RUNNER_TEMP/docs.tar.xz" \
+            -out "$RUNNER_TEMP/pacote.enc" -pass "file:$RUNNER_TEMP/k.txt"
+          openssl pkeyutl -encrypt -pubin -inkey validacao/chave_publica.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/k.txt" -out "${name}.key.enc"
+          split -b 90m -d -a 2 "$RUNNER_TEMP/pacote.enc" "${name}.txz.enc.part"
+          ls -la validacao/lacrado/
+          shred -u "$RUNNER_TEMP/k.txt" "$RUNNER_TEMP/docs.tar.xz" "$RUNNER_TEMP/pacote.enc"
+          rm -r "$RUNNER_TEMP/docs"
+      - name: Salvar (resumo público e pacote cifrado)
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "validacao/${ROTULO}_resumo.json" validacao/lacrado/
+          git diff --cached --quiet || git commit -m "Document package ${ROTULO} (sealed)"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}"
+          git push
