@@ -168,6 +168,37 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(pages[0]["metodo"], dx.OCR_TIMED_OUT)
         self.assertEqual(calls, ["1"] * len(dx.OCR_SCALES))  # one try per scale, single-threaded
 
+    @unittest.skipUnless(TOOLS, "pdftotext/pdftoppm/tesseract not installed")
+    def test_empty_ocr_is_retried_on_black_and_white_copies(self):
+        real_run = dx.run
+
+        def picky_tesseract(cmd, timeout=180, env=None):
+            if cmd[0] == "tesseract":  # reads nothing from the gray page, only from a binarized copy
+                class R: pass
+                r = R()
+                r.stdout = b"TERMO DE CONTRATO 2024/8584 - IG Processo 6025.2024/0017859-3" if "-bin" in cmd[1] else b""
+                return r
+            return real_run(cmd, timeout, env)
+
+        dx.run = picky_tesseract
+        try:
+            kind, pages, status = dx.read_document(scanned_pdf("CONTRATO"))
+        finally:
+            dx.run = real_run
+        self.assertEqual((status, pages[0]["metodo"]), ("ok", dx.OCR_BINARIZED))
+        self.assertIn("2024/8584", pages[0]["texto"])
+
+    @unittest.skipUnless(LIBS, "reportlab/pillow not installed")
+    def test_page_showing_raw_pdf_bytes_is_not_text(self):
+        from reportlab.pdfgen import canvas
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf)
+        c.drawString(40, 800, "%PDF-1.7 4 0 obj (Identity) endobj 5 0 obj (Adobe) endobj 8 0 obj stream")
+        c.showPage()
+        c.save()
+        kind, pages, status = dx.read_document(buf.getvalue())
+        self.assertEqual((status, pages[0]["metodo"], pages[0]["texto"]), ("ok_parcial", dx.PDF_AS_TEXT, ""))
+
     def test_process_records_download_errors_and_hashes(self):
         doc = {"id": "x", "url": "u", "origem": "contrato"}
         ok = dx.process(doc, fetch=lambda u: docx("abc"))

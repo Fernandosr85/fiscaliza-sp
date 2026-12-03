@@ -1,0 +1,41 @@
+{
+ "descricao": "Contratos.gov.br: arquivos e histórico (termos) de três contratos pendentes da amostra F (v4).",
+ "documentos": [
+  {
+   "id": "CGOV-046-SMC-2024-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/421899/arquivos",
+   "titulo": "Contratos.gov.br - contrato 421899 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-046-SMC-2024-historico",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/421899/historico",
+   "titulo": "Contratos.gov.br - contrato 421899 - historico",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-089-SMC-2025-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/763124/arquivos",
+   "titulo": "Contratos.gov.br - contrato 763124 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-089-SMC-2025-historico",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/763124/historico",
+   "titulo": "Contratos.gov.br - contrato 763124 - historico",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-060-SME-2025-arquivos",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/495476/arquivos",
+   "titulo": "Contratos.gov.br - contrato 495476 - arquivos",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-060-SME-2025-historico",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/495476/historico",
+   "titulo": "Contratos.gov.br - contrato 495476 - historico",
+   "origem": "relacao"
+  }
+ ]
+}

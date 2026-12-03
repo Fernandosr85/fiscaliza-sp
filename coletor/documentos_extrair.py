@@ -178,8 +178,28 @@ def run(cmd, timeout=180, env=None) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env)
 
 
-def ocr_page(pdf: Path, n: int, workdir: Path):
-    """Text of page n by OCR, or None when every attempt timed out."""
+OCR_THRESHOLDS = (150, 110, 190)  # gray levels for the binarized retry
+OCR_BINARIZED = "ocr_binarizado"
+PDF_AS_TEXT = "pdf_bruto_como_texto"
+
+
+def binarized_copies(image: Path) -> list:
+    """Black-and-white copies of a page image. Tesseract's own thresholding can return nothing on phone
+    photos of paper (dark border, uneven light): run documentos-F-v4 read a 10-page signed contract as
+    empty text, while a fixed threshold reads it."""
+    from PIL import Image, ImageOps  # imported here: only this fallback needs Pillow
+    gray = ImageOps.grayscale(Image.open(image))
+    out = []
+    for t in OCR_THRESHOLDS:
+        p = image.with_name(f"{image.stem}-bin{t}.png")
+        gray.point(lambda v, t=t: 255 if v > t else 0).save(p)
+        out.append(p)
+    return out
+
+
+def ocr_page(pdf: Path, n: int, workdir: Path, binarize=False):
+    """Text of page n by OCR, or None when every attempt timed out. With binarize, the page is read from
+    black-and-white copies and the longest text is kept."""
     for scale in OCR_SCALES:
         prefix = workdir / f"p{n}"
         try:
@@ -187,8 +207,10 @@ def ocr_page(pdf: Path, n: int, workdir: Path):
             images = sorted(workdir.glob(f"p{n}-*.png")) or sorted(workdir.glob(f"p{n}*.png"))
             if not images:
                 return ""
-            res = run(["tesseract", str(images[0]), "stdout", "-l", "por", "--psm", "3"], timeout=OCR_TIMEOUT, env=OCR_ENV)
-            return res.stdout.decode("utf-8", "replace")
+            sources = binarized_copies(images[0]) if binarize else [images[0]]
+            texts = [run(["tesseract", str(src), "stdout", "-l", "por", "--psm", "3"], timeout=OCR_TIMEOUT,
+                         env=OCR_ENV).stdout.decode("utf-8", "replace") for src in sources]
+            return max(texts, key=lambda t: len(t.strip()))
         except subprocess.TimeoutExpired:
             continue
         finally:
@@ -208,6 +230,10 @@ def pdf_pages(data: bytes) -> tuple[list, str]:
         pages = split_pages(res.stdout.decode("utf-8", "replace"))
         out, ocr_done, status = [], 0, "ok"
         for i, t in enumerate(pages, 1):
+            if t.lstrip().startswith("%PDF-"):  # the page shows the raw bytes of another PDF: nothing to read
+                out.append((i, PDF_AS_TEXT, ""))
+                status = "ok_parcial"
+                continue
             if needs_ocr(t):
                 if ocr_done >= OCR_MAX_PAGES:
                     out.append((i, "nao_lida_limite_ocr", ""))
@@ -215,11 +241,16 @@ def pdf_pages(data: bytes) -> tuple[list, str]:
                     continue
                 ocr_done += 1
                 text = ocr_page(pdf, i, Path(d))
+                method = "ocr"
+                if text is not None and len(text.strip()) < OCR_MIN_CHARS:
+                    retry = ocr_page(pdf, i, Path(d), binarize=True)
+                    if retry and len(retry.strip()) > len(text.strip()):
+                        text, method = retry, OCR_BINARIZED
                 if text is None:  # keep the rest of the document; the page is recorded as not read
                     out.append((i, OCR_TIMED_OUT, ""))
                     status = "ok_parcial"
                 else:
-                    out.append((i, "ocr", text))
+                    out.append((i, method, text))
             else:
                 out.append((i, "texto", t))
         return out, status
