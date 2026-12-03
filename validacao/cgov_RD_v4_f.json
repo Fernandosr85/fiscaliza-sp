@@ -1,0 +1,17 @@
+{
+ "descricao": "Termos dos contratos SGM 56/2024 e SMS 099/2025, ligados nas relações oficiais das Secretarias.",
+ "documentos": [
+  {
+   "id": "SGM-056-2024-termo",
+   "url": "https://prefeitura.sp.gov.br/documents/d/governo/contrato_56-2024___rds_tecnologia-pdf",
+   "titulo": "Secretaria de Governo Municipal - Contrato nº 56/2024 (PDF ligado na relação de 2024)",
+   "origem": "contrato"
+  },
+  {
+   "id": "SMS-099-2025-termo",
+   "url": "https://prefeitura.sp.gov.br/documents/d/saude/termo_contrato_n_099_2025_catarinense_pdf-pdf",
+   "titulo": "Secretaria Municipal da Saúde - Termo de Contrato nº 099/2025/SMS-1 (PDF ligado na relação de 2025)",
+   "origem": "contrato"
+  }
+ ]
+}

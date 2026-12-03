@@ -106,6 +106,20 @@ class ListReviewTests(unittest.TestCase):
                "paginas": [{"n": 1, "metodo": "texto", "texto": text}]}
         self.assertEqual(rr.review_row(row, [doc])["proposta"], "28297")
 
+    def test_sgm_web_list_with_process_before_the_number(self):
+        row = dict(ROW, orgao="PMSP - SECRETARIA DO GOVERNO MUNICIPAL", numero_contrato_pncp="00006",
+                   processo="6011.2024/0003778-0",
+                   candidatos_sof="cod 1242 | nº 06/2025-SGM | Secretaria do Governo Municipal | principal 1.241.864,52 | e")
+        text = ("Processo: 6011.2024/0003079-4 TERMO DE CONTRATO Nº 05/2025-SGM Valor: R$ 40.000,00 Termo de Aditamento 01 "
+                "Processo: 6011.2024/0003778-0 TERMO DE CONTRATO Nº 06/2025-SGM Contratada: EMPRESA "
+                "Valor: R$ 1.241.864,52 (um milhão). Termo de Aditamento 01 "
+                "Processo: 6011.2025/0000056-0 TERMO DE CONTRATO Nº 07/2025-SGM")
+        doc = {"id": "SGM-contratos", "url": "https://example.gov.br/sgm", "titulo": "Contratos SGM",
+               "paginas": [{"n": 1, "metodo": "texto", "texto": text}]}
+        self.assertEqual(rr.review_row(row, [doc])["proposta"], "1242")
+        other_agency = dict(row, orgao="PMSP - SECRETARIA MUNICIPAL DE CULTURA")
+        self.assertEqual(rr.review_row(other_agency, [doc])["proposta"], "pendente_sem_documento")
+
     def test_money_parsing(self):
         self.assertEqual(rr.money("15.399,96"), rr.money("15399.96"))
         self.assertEqual(rr.money("45000"), rr.money("45.000,00"))

@@ -28,6 +28,7 @@ import json
 import re
 import sys
 import unicodedata
+from urllib.parse import urlparse
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -59,9 +60,23 @@ NUMBER_CONTEXT = re.compile(r"(contrato|termo|instrumento|extrato|aditamento|adi
 YEAR_MAX = 2099
 
 
+ZERO_WIDTH = "\u200b\u200c\u200d\u2060\ufeff\u00ad"
+SOURCE_HOSTS = {"contratos.comprasnet.gov.br": "Contratos.gov.br", "sei.prefeitura.sp.gov.br": "SEI da Prefeitura",
+                "prefeitura.sp.gov.br": "site da Prefeitura", "capital.sp.gov.br": "site da Prefeitura"}
+
+
+def source_label(url: str) -> str:
+    """Where a document was published: PNCP, or the host it was fetched from (Contratos.gov.br, agency site)."""
+    host = (urlparse(url or "").hostname or "").lower()
+    if not host or host == "pncp.gov.br" or host.endswith(".pncp.gov.br"):
+        return "PNCP"
+    return SOURCE_HOSTS.get(host, host)
+
+
 def normalise(s: str) -> str:
     s = "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in s or "")
     s = s.translate(dict.fromkeys(map(ord, "‐‑‒–—―−"), "-")).translate(dict.fromkeys(map(ord, "  "), " "))
+    s = s.translate(dict.fromkeys(map(ord, ZERO_WIDTH)))  # 'N\u200bº 098/S\u200bMSUB/2026' in SEI exports
     return re.sub(r"[ \t]+", " ", s)
 
 
@@ -245,8 +260,9 @@ def strong(d: dict, cod: str) -> bool:
 
 def describe(d: dict, cod: str, cand: dict) -> str:
     h = d["cands"][cod]
-    origin = {"contrato": "arquivo do contrato no PNCP", "termo": "arquivo de termo aditivo no PNCP",
-              "compra": "arquivo da compra de origem no PNCP"}.get(d["origem"], "PNCP")
+    src = source_label(d.get("url"))
+    origin = {"contrato": f"arquivo do contrato no {src}", "termo": f"arquivo de termo aditivo no {src}",
+              "compra": f"arquivo da compra de origem no {src}"}.get(d["origem"], src)
     proc = {"conferido": "processo conferido", "digito_final_diferente": "processo com dígito final diferente",
             "nao_localizado": "processo não localizado", "nao_informado": "processo não informado"}[d["process"]]
     val = {"conferido": "valor conferido", "nao_localizado": "valor não localizado no documento",

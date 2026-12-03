@@ -38,12 +38,13 @@ AGENCY_LISTS = (  # (pattern on the 'orgao' column, list id prefix, sub-unit tag
     (r"EDUCA", "SME-", {"SME", "COMPS"}),
     (r"CULTURA", "SMC-", set()),
     (r"CAPELA", "SUB-CS-", {"SUB", "CS"}),
+    (r"GOVERNO M", "SGM-", {"SGM"}),
 )
 TAG_ALIASES = {"SEM": "SME"}  # known typos in SOF numbers ('205/SEM/2026' for '205/SME/2026')
 # series markers: a number written with one of these that the candidate lacks is another contract series
 # ('00044-2026-PE' is not '044/SMC-G/2026-A'). 'EM' is left out: it is also a registration suffix
 # ('02380-2025-PE/EM'); the '/0YY/EM' series is still kept apart by the shared-tag rule.
-SERIES = {"PE", "IG", "SMC", "SME", "SUB", "CS", "CRSO", "SMS", "SVMA", "SMSUB", "COGEL", "SMPED", "SMTUR"}
+SERIES = {"PE", "IG", "SMC", "SME", "SUB", "CS", "CRSO", "SMS", "SVMA", "SMSUB", "COGEL", "SMPED", "SMTUR", "SGM"}
 MONEY = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?(?![\d,])|(?<![\d.,])\d+\.\d{2}(?![\d.,])")
 
 

@@ -53,6 +53,16 @@ class DecisionTests(unittest.TestCase):
         self.assertIn("#page=1", d["evidencia_url"])
         self.assertIn("conferência humana pendente", d["observacao"])
 
+    def test_zero_width_characters_inside_the_number_are_ignored(self):
+        text = TERMO.replace("Nº 02168-2026-PE/EM", "N​º 02168-​2026-PE/EM​")
+        self.assertEqual(rd.decide(row(), [doc(text)])["nivel"], "sustentado")
+
+    def test_description_names_where_the_document_was_published(self):
+        url = "https://contratos.comprasnet.gov.br/storage/contrato/1_00005_2025/a.pdf"
+        d = rd.decide(row(), [doc(TERMO, url=url)])
+        self.assertIn("arquivo do contrato no Contratos.gov.br", d["evidencia_descricao"])
+        self.assertIn("no PNCP", rd.decide(row(), [doc(TERMO)])["evidencia_descricao"])
+
     def test_same_value_and_process_but_different_number_is_not_proof(self):
         other = TERMO.replace("02168-2026-PE/EM", "02175-2026-PE/EM")
         d = rd.decide(row(), [doc(other)])
