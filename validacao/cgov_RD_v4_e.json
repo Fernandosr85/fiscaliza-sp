@@ -1,0 +1,23 @@
+{
+ "descricao": "Relações oficiais de contratos: Secretaria de Governo (2024) e Secretaria da Saúde (2025).",
+ "documentos": [
+  {
+   "id": "SGM-contratos-2024",
+   "url": "https://capital.sp.gov.br/web/governo/w/sgm-contratos-celebrados-em-2023",
+   "titulo": "SGM - Contratos celebrados em 2024 (página ligada ao ano 2024 na lista de contratos da Secretaria de Governo)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SMS-contratos-indice",
+   "url": "https://prefeitura.sp.gov.br/web/saude/w/acesso_a_informacao/contratos-administrativos",
+   "titulo": "Contratos administrativos - Secretaria Municipal da Saúde (índice por ano)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SMS-contratos-2025",
+   "url": "https://prefeitura.sp.gov.br/web/saude/w/contratos-firmados-pela-secretaria-municipal-da-sa%C3%BAde-2025",
+   "titulo": "Contratos firmados pela Secretaria Municipal da Saúde - 2025",
+   "origem": "relacao"
+  }
+ ]
+}
