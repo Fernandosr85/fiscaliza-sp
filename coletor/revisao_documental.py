@@ -105,7 +105,9 @@ def number_hits(text: str, seq: int, year, tags=frozenset()):
     more, the word 'de' ('contrato nº 2168 de 2026'). Year-first numbers ('2024/7504') are also read.
     Bare small numbers never count ('item 1', 'Lei nº 14.133, de 1º de abril de 2021')."""
     hits = []
-    allowed = {t for t in tags if len(t) >= 2} | ({"DE"} if seq >= 100 else set())
+    # parts of the number's own compound tags count too ('SMC-G' lets '/SMC-G/' through, 'G' included)
+    allowed = {t for t in tags if len(t) >= 2} | {p for t in tags if "-" in t for p in t.split("-") if p} | \
+        ({"DE"} if seq >= 100 else set())
     for m in re.finditer(rf"(?<![\d.,])0*{seq}(?!\d)", text):
         window = text[m.end():m.end() + 24]
         with_year = re.match(r"(?P<gap>[^\d\n]{0,16}?)(?P<y>\d{4}|0\d{2})(?!\d)", window)
