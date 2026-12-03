@@ -1,0 +1,21 @@
+{
+  "contratos": 9,
+  "documentos": 9,
+  "documentos_por_origem": {
+    "relacao": 9
+  },
+  "documentos_por_status": {
+    "ok": 8,
+    "tipo_nao_suportado": 1
+  },
+  "documentos_por_tipo": {
+    "desconhecido": 1,
+    "texto": 8
+  },
+  "paginas": 8,
+  "paginas_por_metodo": {
+    "texto": 8
+  },
+  "contratos_sem_documento": 0,
+  "contratos_com_erro_de_listagem": 0
+}
