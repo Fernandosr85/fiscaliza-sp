@@ -1,0 +1,59 @@
+{
+ "descricao": "Dados do PNCP (unidade compradora) de 9 contratos das amostras D e R sem termo legível no PNCP, para localizar o termo no Contratos.gov.br.",
+ "documentos": [
+  {
+   "id": "PNCPJSON-13864377000130-2025-3020",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/13864377000130/contratos/2025/3020",
+   "titulo": "PNCP contrato 13864377000130-2-003020/2025 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-05658440000154-2025-73",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/05658440000154/contratos/2025/73",
+   "titulo": "PNCP contrato 05658440000154-2-000073/2025 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-41814509000155-2025-2",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/41814509000155/contratos/2025/2",
+   "titulo": "PNCP contrato 41814509000155-2-000002/2025 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-46395000000139-2024-70",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/46395000000139/contratos/2024/70",
+   "titulo": "PNCP contrato 46395000000139-2-000070/2024 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-46395000000139-2025-36",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/46395000000139/contratos/2025/36",
+   "titulo": "PNCP contrato 46395000000139-2-000036/2025 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-49269236000117-2026-59",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/49269236000117/contratos/2026/59",
+   "titulo": "PNCP contrato 49269236000117-2-000059/2026 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-49269244000163-2025-2365",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/49269244000163/contratos/2025/2365",
+   "titulo": "PNCP contrato 49269244000163-2-002365/2025 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-74118514000182-2024-6",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/74118514000182/contratos/2024/6",
+   "titulo": "PNCP contrato 74118514000182-2-000006/2024 (dados)",
+   "origem": "relacao"
+  },
+  {
+   "id": "PNCPJSON-74118514000182-2023-4",
+   "url": "https://pncp.gov.br/api/pncp/v1/orgaos/74118514000182/contratos/2023/4",
+   "titulo": "PNCP contrato 74118514000182-2-000004/2023 (dados)",
+   "origem": "relacao"
+  }
+ ]
+}

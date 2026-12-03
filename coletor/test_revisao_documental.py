@@ -85,7 +85,7 @@ class DecisionTests(unittest.TestCase):
     def test_unnumbered_candidate_is_never_linked_by_value(self):
         only = "cod 268 | nº (sem número) | Cultura | principal 27.000,00 | empenhado líq. 0,00 | pago 0,00"
         d = rd.decide(row(candidatos_sof=only), [doc(TERMO)])
-        self.assertEqual(d["codigo_sof_correto"], "pendente_sem_documento")
+        self.assertEqual(d["codigo_sof_correto"], "indeterminado")  # never the code, even with value and process equal
         self.assertIn("sem número 268", d["observacao"])
 
     def test_no_documents(self):
@@ -121,6 +121,27 @@ class DecisionTests(unittest.TestCase):
             self.assertNotIn("529", d[field])
         self.assertIn("dados pessoais", d["observacao"])
 
+    def test_unit_word_only_when_the_sof_number_has_no_unit_tag(self):
+        text = "TERMO DE CONTRATO Nº 25/SMPED/2026 PROCESSO"
+        self.assertEqual(rd.number_hits(text, 25, 2026, frozenset()), [])
+        self.assertEqual(rd.number_hits(text, 25, 2026, frozenset(), unit_word=True)[0][1], 2026)
+        self.assertEqual(rd.number_hits("CONTRATO Nº 25/SMPED/COGEL/2026", 25, 2026, frozenset(), unit_word=True), [])
+
+    def test_untagged_sof_number_is_found_and_flagged(self):
+        r = row(numero_contrato_pncp="00025", processo="6065.2026/0000033-8", valor_global="90.534,60",
+                candidatos_sof="cod 16130 | nº 025/2026 | SMPED | principal 90.534,60 | empenhado líq. 90.534,60")
+        d = doc("TERMO DE CONTRATO Nº 25/SMPED/2026 PROCESSO ELETRÔNICO Nº 6065.2026/0000033-8 VALOR R$ 90.534,60")
+        out = rd.decide(r, [d])
+        self.assertEqual(out["codigo_sof_correto"], "16130")
+        self.assertIn("não traz a sigla da unidade", out["evidencia_descricao"])
+
+    def test_sof_candidates_without_number_give_indeterminate(self):
+        r = row(numero_contrato_pncp="00110", processo="6012.2026/0012430-5", valor_global="1.192.728,15",
+                candidatos_sof="cod 27143 | nº  | SMSUB | principal 1.192.728,15 | empenhado líq. 1,00")
+        d = doc("TERMO DE CONTRATO Nº 110/SMSUB/COGEL/2026 PROCESSO SEI Nº 6012.2026/0012430-5 VALOR R$ 1.192.728,15")
+        out = rd.decide(r, [d])
+        self.assertEqual((out["codigo_sof_correto"], out["nivel"]), ("indeterminado", "sem_numero_no_sof"))
+        self.assertIn("27143", out["evidencia_descricao"])
 
 class MainTests(unittest.TestCase):
     def test_sheet_columns_rows_and_order_are_preserved(self):

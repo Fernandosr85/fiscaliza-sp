@@ -97,7 +97,7 @@ def parse_number(value: str):
     return int(groups[0]), None, tags
 
 
-def number_hits(text: str, seq: int, year, tags=frozenset()):
+def number_hits(text: str, seq: int, year, tags=frozenset(), unit_word=False):
     """Occurrences of a contract number in a text: list of (start, year found or None, in_context).
 
     A sequence counts only as a whole number (leading zeros allowed) followed by a year or by one of the
@@ -114,7 +114,11 @@ def number_hits(text: str, seq: int, year, tags=frozenset()):
         with_year = re.match(r"(?P<gap>[^\d\n]{0,16}?)(?P<y>\d{4}|0\d{2})(?!\d)", window)
         gap = with_year.group("gap") if with_year else re.match(r"[^\d\n]{0,16}", window).group()
         words = {w.upper() for w in re.findall(r"[A-Za-z]+", gap)}
-        gap_ok = bool(re.fullmatch(r"[\s/\-.ºª°]*(?:[A-Za-z\-]+[\s/\-.]*){0,3}", gap)) and words <= allowed
+        # unit_word: the SOF number carries no unit tag ('025/2026') while documents write the unit
+        # ('25/SMPED/2026'); one extra word of 3+ letters is then accepted between sequence and year
+        extra = words - allowed
+        gap_ok = bool(re.fullmatch(r"[\s/\-.ºª°]*(?:[A-Za-z\-]+[\s/\-.]*){0,3}", gap)) and \
+            (not extra or (unit_word and len(extra) == 1 and len(next(iter(extra))) >= 3))
         found_year = None
         if with_year and gap_ok:
             y = with_year.group("y")
@@ -218,13 +222,14 @@ def analyse_document(doc: dict, row: dict, cands: list) -> dict:
             pncp = parse_number(row["numero_contrato_pncp"])
             year = pncp[1] if pncp and pncp[0] == seq else None
         best = None
+        untagged = not any(len(t) >= 2 for t in tags)
         for i, t in enumerate(texts):
-            for start, fy, ctx in number_hits(t, seq, year, tags):
+            for start, fy, ctx in number_hits(t, seq, year, tags, unit_word=untagged):
                 same = year is not None and fy == year
                 score = (2 if same else 1 if fy is not None else 0) + (1 if ctx else 0)
                 if best is None or score > best["score"]:
                     best = {"page": pages[i].get("n", i + 1), "year_found": fy, "same_year": bool(same), "ctx": ctx,
-                            "score": score, "method": pages[i].get("metodo")}
+                            "score": score, "method": pages[i].get("metodo"), "untagged": untagged}
         if best:
             best["value"] = value_status(full, money_variants(c["principal"]) + money_variants(row["valor_global"]))
             res["cands"][c["cod"]] = best
@@ -249,7 +254,9 @@ def describe(d: dict, cod: str, cand: dict) -> str:
     year = f"/{h['year_found']}" if h.get("year_found") else " (sem ano no documento)"
     return (f"{KIND_LABEL[d['kind']]} ({origin}, p. {h['page']}{', lida por OCR' if h['method'] == 'ocr' else ''}): "
             f"nº {cand['numero']} localizado com ano{year}; {proc}; CNPJ {'conferido' if d['cnpj'] else 'não localizado'}; "
-            f"{val}; {'com marca de assinatura' if d['signed'] else 'sem marca de assinatura'}.")
+            f"{val}; {'com marca de assinatura' if d['signed'] else 'sem marca de assinatura'}."
+            + (" O número no SOF não traz a sigla da unidade que o documento escreve entre sequencial e ano."
+               if h.get("untagged") else ""))
 
 
 def decide(row: dict, docs: list) -> dict:
@@ -280,6 +287,17 @@ def decide(row: dict, docs: list) -> dict:
         decision = {"codigo_sof_correto": "indeterminado", "evidencia_url": supported[0] and support[supported[0]["cod"]][0]["url"],
                     "evidencia_descricao": "Mais de um candidato numerado aparece em documento do contrato; não há como distinguir.",
                     "nivel": "indeterminado_com_prova"}
+    elif cands and not numbered:
+        contract_docs = [a for a in readable if a["origem"] in ("contrato", "termo")]
+        a = contract_docs[0] if contract_docs else (readable[0] if readable else None)
+        pside = (f" O documento do PNCP confirma o lado PNCP (processo {'conferido' if a['process'] == 'conferido' else 'não conferido'}, "
+                 f"valor {'conferido' if a['value'] == 'conferido' else 'não conferido'})." if a else "")
+        decision = {"codigo_sof_correto": "indeterminado",
+                    "evidencia_url": f"{a['url']}#page=1" if a else "",
+                    "evidencia_descricao": (f"O SOF não traz número de contrato para o(s) candidato(s) "
+                                            f"{', '.join(c['cod'] for c in cands)}; sem número, a identidade não pode ser "
+                                            f"demonstrada (processo, CNPJ e valor iguais não bastam)." + pside),
+                    "nivel": "sem_numero_no_sof"}
     else:
         partial = [(c, a) for c in numbered for a in weak[c["cod"]]]
         if partial:
