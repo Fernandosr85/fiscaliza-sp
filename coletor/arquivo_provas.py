@@ -22,6 +22,7 @@ import csv
 import datetime as dt
 import hashlib
 import json
+import re
 import sys
 import time
 from collections import Counter
@@ -84,13 +85,23 @@ def archive(urls: list, out: Path, fetch=dx.download, now=None, sleep=time.sleep
     return manifest
 
 
+def failure_kind(err: str) -> str:
+    """'removido' (404/410), 'bloqueado' (the site refused the automated check: 401/403/429) or 'indisponivel'.
+    A block says nothing about the document: the Prefeitura's site refuses some cloud addresses."""
+    if re.search(r"HTTP Error (404|410)\b", err or ""):
+        return "removido"
+    if re.search(r"HTTP Error (401|403|429)\b", err or ""):
+        return "bloqueado"
+    return "indisponivel"
+
+
 def check(hashes: dict, fetch=dx.download, sleep=time.sleep) -> list:
     """Downloads every archived URL again: [{url, situacao, sha256_atual?}]."""
     out = []
     for url, sha in hashes.items():
         data, err = fetch_with_retry(url, fetch, sleep=sleep)
         if data is None:
-            out.append({"url": url, "situacao": "indisponivel", "erro": err})
+            out.append({"url": url, "situacao": failure_kind(err), "erro": err})
             continue
         now = hashlib.sha256(data).hexdigest()
         if now == sha:

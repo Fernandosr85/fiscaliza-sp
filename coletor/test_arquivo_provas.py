@@ -58,8 +58,14 @@ class ArchiveTests(unittest.TestCase):
                  "https://prefeitura.sp.gov.br/web/capela/w/1": b"<html>new banner</html>"}
         got = {i["url"]: i["situacao"] for i in ap.check(hashes, fake(store), sleep=lambda s: None)}
         self.assertEqual(got, {"https://x.gov.br/a": "igual", "https://x.gov.br/b": "mudou",
-                               "https://x.gov.br/c": "indisponivel",
+                               "https://x.gov.br/c": "removido",
                                "https://prefeitura.sp.gov.br/web/capela/w/1": "pagina_alterada"})
+
+    def test_refusals_are_told_apart_from_removals(self):
+        self.assertEqual(ap.failure_kind("HTTP Error 403: Forbidden"), "bloqueado")
+        self.assertEqual(ap.failure_kind("HTTP Error 429: Too Many Requests"), "bloqueado")
+        self.assertEqual(ap.failure_kind("HTTP Error 410: Gone"), "removido")
+        self.assertEqual(ap.failure_kind("timed out"), "indisponivel")
 
     def test_link_rows_keeps_page_and_flags_missing_files(self):
         with tempfile.TemporaryDirectory() as d:
