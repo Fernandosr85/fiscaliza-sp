@@ -17,6 +17,11 @@ try:
     LIBS = True
 except ImportError:
     LIBS = False
+try:
+    import openpyxl  # noqa: F401  (spreadsheet reading; installed in the document workflow, not in the site CI)
+    XLSX = True
+except ImportError:
+    XLSX = False
 TOOLS = LIBS and all(shutil.which(t) for t in ("pdftotext", "pdftoppm", "tesseract"))
 CONTRACT_TEXT = "TERMO DE CONTRATO Nº 02168-2026-PE/EM PROCESSO SEI 6025.2026/0008684-6 VALOR R$ 27.000,00"
 
@@ -241,6 +246,7 @@ class MainTests(unittest.TestCase):
             self.assertEqual(dx.main(["--ids", str(ids), "--dados", str(data), "--saida", str(inside)], api=api,
                                      fetch=lambda u: b""), 4)
 
+    @unittest.skipUnless(XLSX, "openpyxl not installed")
     def test_spreadsheet_rows_become_numbered_lines(self):
         data = xlsx([["Nº", "Processo", "Valor"], ["102/SME/2025", "6016.2025/0036033-5", 45000.0],
                      [None, None, None], ["96/SME/2025", "6016.2025/0030574-1", 15399.96]])
@@ -258,10 +264,10 @@ class MainTests(unittest.TestCase):
                 {"id": "SME-2025", "url": "https://example.gov.br/c.xlsx", "titulo": "Contratos 2025"}]}), encoding="utf-8")
             out = Path(d) / "out"
             rc = dx.main(["--ids", str(lst), "--dados", str(Path(d) / "absent.json"), "--saida", str(out)],
-                         api=None, fetch=lambda u: xlsx([["102/SME/2025", 45000.0]]))
+                         api=None, fetch=lambda u: docx("102/SME/2025 45.000,00"))
             self.assertEqual(rc, 0)
             docs = [json.loads(l) for l in (out / "documentos.jsonl").read_text(encoding="utf-8").splitlines()]
-            self.assertEqual((docs[0]["id"], docs[0]["origem"], docs[0]["tipo_arquivo"]), ("SME-2025", "relacao", "xlsx"))
+            self.assertEqual((docs[0]["id"], docs[0]["origem"], docs[0]["tipo_arquivo"]), ("SME-2025", "relacao", "docx"))
             lst.write_text(json.dumps({"documentos": [{"id": "x", "url": "http://example.gov.br/c.xlsx"}]}), encoding="utf-8")
             self.assertEqual(dx.main(["--ids", str(lst), "--saida", str(out)], api=None, fetch=lambda u: b""), 2)
 
