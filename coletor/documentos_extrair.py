@@ -268,7 +268,7 @@ def download(url: str, timeout=120) -> bytes:
     return data
 
 
-def process(doc: dict, fetch=download) -> dict:
+def process(doc: dict, fetch=download, keep_dir=None) -> dict:
     out = dict(doc)
     for attempt in range(3):
         try:
@@ -281,6 +281,9 @@ def process(doc: dict, fetch=download) -> dict:
             time.sleep(3 * (attempt + 1))
     out["sha256"] = hashlib.sha256(data).hexdigest()
     out["bytes"] = len(data)
+    if keep_dir:  # diagnostic runs keep the raw file (inside the sealed output folder only)
+        Path(keep_dir).mkdir(parents=True, exist_ok=True)
+        (Path(keep_dir) / out["sha256"]).write_bytes(data)
     try:
         kind, pages, status = read_document(data)
     except Exception as exc:
@@ -311,6 +314,7 @@ def main(argv=None, api=None, fetch=download) -> int:
     p.add_argument("--resumo", type=Path, help="cópia pública do resumo (só contagens)")
     p.add_argument("--tempo-max", type=float, default=300, help="minutos")
     p.add_argument("--paralelo", type=int, default=4)
+    p.add_argument("--guardar-brutos", action="store_true", help="guarda os arquivos baixados em <saida>/brutos")
     a = p.parse_args(argv)
     if a.saida.resolve().is_relative_to(collect.DATA_DIR.resolve().parent):
         log("A pasta de saída não pode ficar dentro do repositório.")
@@ -350,7 +354,7 @@ def main(argv=None, api=None, fetch=download) -> int:
             if time.monotonic() >= deadline:
                 done.append({**doc, "status": "nao_processado_tempo", "paginas": []})
                 continue
-            pending[pool.submit(process, doc, fetch)] = doc
+            pending[pool.submit(process, doc, fetch, (a.saida / "brutos") if a.guardar_brutos else None)] = doc
             if len(pending) >= a.paralelo * 2:
                 finished, _ = cf.wait(pending, return_when=cf.FIRST_COMPLETED)
                 for f in finished:

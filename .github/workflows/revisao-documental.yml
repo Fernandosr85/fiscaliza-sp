@@ -16,6 +16,10 @@ on:
         description: "Rótulo do pacote (letras, números, ponto, hífen)"
         required: true
         default: "documentos-F-v4"
+      brutos:
+        description: "Guardar os arquivos baixados no pacote cifrado (diagnóstico)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -48,7 +52,7 @@ jobs:
       - name: Testes
         run: python -m unittest discover -s coletor -q
       - name: Baixar e ler os documentos
-        run: python coletor/documentos_extrair.py --ids "$AMOSTRA" --saida "$RUNNER_TEMP/docs" --resumo "validacao/${ROTULO}_resumo.json" --tempo-max 300
+        run: python coletor/documentos_extrair.py --ids "$AMOSTRA" --saida "$RUNNER_TEMP/docs" --resumo "validacao/${ROTULO}_resumo.json" --tempo-max 300 ${{ inputs.brutos && '--guardar-brutos' || '' }}
       - name: Barreira de privacidade (resumo público)
         run: python coletor/privacy_gate.py "validacao/${ROTULO}_resumo.json"
       - name: Lacrar o material
