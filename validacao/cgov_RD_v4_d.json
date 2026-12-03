@@ -1,0 +1,17 @@
+{
+ "descricao": "Contrato 06/2025 da Secretaria de Governo e a página de contratos de anos anteriores.",
+ "documentos": [
+  {
+   "id": "SGM-006-2025-termo",
+   "url": "https://prefeitura.sp.gov.br/documents/d/governo/sei_118730760_contrato_n-_06_2025-pdf",
+   "titulo": "Secretaria de Governo Municipal - Contrato nº 06/2025 (PDF publicado na página de contratos)",
+   "origem": "contrato"
+  },
+  {
+   "id": "SGM-contratos-anteriores",
+   "url": "https://prefeitura.sp.gov.br/web/governo/w/acesso_a_informacao/contratos/291592",
+   "titulo": "Contratos - Secretaria de Governo Municipal (página de anos anteriores)",
+   "origem": "relacao"
+  }
+ ]
+}
