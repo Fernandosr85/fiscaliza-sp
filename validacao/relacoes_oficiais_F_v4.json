@@ -1,0 +1,59 @@
+{
+ "descricao": "Relações oficiais de contratos publicadas pelos órgãos (Cultura, Educação, Subprefeitura Capela do Socorro), usadas como fonte documental para as linhas pendentes da amostra F (v4).",
+ "documentos": [
+  {
+   "id": "SMC-2024",
+   "url": "https://prefeitura.sp.gov.br/documents/d/cultura/contratos_jan-dez-xlsx",
+   "titulo": "Relação de contratos celebrados em 2024 - Secretaria Municipal de Cultura (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SMC-2025",
+   "url": "https://prefeitura.sp.gov.br/documents/d/cultura/contratos-11-1-xlsx",
+   "titulo": "Relação de contratos celebrados em 2025 - Secretaria Municipal de Cultura (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SMC-2025-PDF",
+   "url": "https://prefeitura.sp.gov.br/documents/d/cultura/contratos-12-pdf",
+   "titulo": "Relação de contratos celebrados em 2025 - Secretaria Municipal de Cultura (PDF)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SMC-2026",
+   "url": "https://prefeitura.sp.gov.br/documents/d/cultura/contratos-smc-2026-271126-xlsx",
+   "titulo": "Relação de contratos celebrados em 2026 - Secretaria Municipal de Cultura (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SME-2024",
+   "url": "https://acervodigital.sme.prefeitura.sp.gov.br/wp-content/uploads/2024/04/Contratos-2024-4-1-1-1-3.xlsx",
+   "titulo": "Contratos firmados em 2024 - Secretaria Municipal de Educação (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SME-2025",
+   "url": "https://acervodigital.sme.prefeitura.sp.gov.br/wp-content/uploads/2025/03/Contratos_2025-2-2.xlsx",
+   "titulo": "Contratos firmados em 2025 - Secretaria Municipal de Educação (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SME-2026",
+   "url": "https://acervodigital.sme.prefeitura.sp.gov.br/wp-content/uploads/2026/02/Contratos-Final-05-11-2026-1.xlsx",
+   "titulo": "Contratos firmados em 2026 - Secretaria Municipal de Educação (XLSX)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SUB-CS-repositorio",
+   "url": "https://prefeitura.sp.gov.br/web/capela_do_socorro/w/acesso_a_informacao/135356",
+   "titulo": "Repositório de contratos - Subprefeitura Capela do Socorro (página)",
+   "origem": "relacao"
+  },
+  {
+   "id": "SUB-CS-contratos",
+   "url": "https://prefeitura.sp.gov.br/web/capela_do_socorro/w/acesso_a_informacao/49998",
+   "titulo": "Contratos administrativos - Subprefeitura Capela do Socorro (página)",
+   "origem": "relacao"
+  }
+ ]
+}

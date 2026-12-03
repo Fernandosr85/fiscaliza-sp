@@ -176,6 +176,18 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(too_big["status"], "erro_download")
 
 
+def xlsx(rows) -> bytes:
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Contratos"
+    for r in rows:
+        ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 class MainTests(unittest.TestCase):
     def test_end_to_end_with_fakes_and_output_outside_repository(self):
         with tempfile.TemporaryDirectory() as d:
@@ -198,6 +210,29 @@ class MainTests(unittest.TestCase):
             self.assertEqual(dx.main(["--ids", str(ids), "--dados", str(data), "--saida", str(inside)], api=api,
                                      fetch=lambda u: b""), 4)
 
+    def test_spreadsheet_rows_become_numbered_lines(self):
+        data = xlsx([["Nº", "Processo", "Valor"], ["102/SME/2025", "6016.2025/0036033-5", 45000.0],
+                     [None, None, None], ["96/SME/2025", "6016.2025/0030574-1", 15399.96]])
+        self.assertEqual(dx.sniff(data), "xlsx")
+        kind, pages, status = dx.read_document(data)
+        self.assertEqual((kind, status, pages[0]["aba"], pages[0]["metodo"]), ("xlsx", "ok", "Contratos", "planilha"))
+        lines = pages[0]["texto"].splitlines()
+        self.assertEqual(lines[1], "[linha 2] 102/SME/2025 | 6016.2025/0036033-5 | 45000")
+        self.assertEqual(lines[2], "[linha 4] 96/SME/2025 | 6016.2025/0030574-1 | 15399.96")  # empty row skipped
+
+    def test_explicit_url_list_needs_no_pncp_lookup_and_only_https(self):
+        with tempfile.TemporaryDirectory() as d:
+            lst = Path(d) / "relacoes.json"
+            lst.write_text(json.dumps({"documentos": [
+                {"id": "SME-2025", "url": "https://example.gov.br/c.xlsx", "titulo": "Contratos 2025"}]}), encoding="utf-8")
+            out = Path(d) / "out"
+            rc = dx.main(["--ids", str(lst), "--dados", str(Path(d) / "absent.json"), "--saida", str(out)],
+                         api=None, fetch=lambda u: xlsx([["102/SME/2025", 45000.0]]))
+            self.assertEqual(rc, 0)
+            docs = [json.loads(l) for l in (out / "documentos.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual((docs[0]["id"], docs[0]["origem"], docs[0]["tipo_arquivo"]), ("SME-2025", "relacao", "xlsx"))
+            lst.write_text(json.dumps({"documentos": [{"id": "x", "url": "http://example.gov.br/c.xlsx"}]}), encoding="utf-8")
+            self.assertEqual(dx.main(["--ids", str(lst), "--saida", str(out)], api=None, fetch=lambda u: b""), 2)
 
 if __name__ == "__main__":
     unittest.main()

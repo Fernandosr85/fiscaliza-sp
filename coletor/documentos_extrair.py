@@ -117,7 +117,9 @@ def sniff(data: bytes) -> str:
             names = zipfile.ZipFile(io.BytesIO(data)).namelist()
         except zipfile.BadZipFile:
             return "desconhecido"
-        return "docx" if "word/document.xml" in names else "zip"
+        if "word/document.xml" in names:
+            return "docx"
+        return "xlsx" if "xl/workbook.xml" in names else "zip"
     if head.lstrip().lower().startswith((b"<!doc", b"<html")):
         return "html"
     try:
@@ -134,6 +136,31 @@ def docx_text(data: bytes) -> str:
     for p in root.iter(f"{W_NS}p"):
         paras.append("".join(t.text or "" for t in p.iter(f"{W_NS}t")))
     return "\n".join(paras)
+
+
+def cell_text(v) -> str:
+    """Spreadsheet cell as text; whole floats lose the '.0', others keep two decimals (money)."""
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else f"{v:.2f}"
+    return str(v).strip()
+
+
+def xlsx_pages(data: bytes) -> list:
+    """One page per sheet; each row is a line '[linha N] cell | cell | ...' so a match can cite its row."""
+    import openpyxl  # imported here: only the spreadsheet path needs it
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    pages = []
+    for n, ws in enumerate(wb.worksheets, 1):
+        lines = []
+        for i, row in enumerate(ws.iter_rows(values_only=True), 1):
+            cells = [cell_text(v) for v in row]
+            if any(cells):
+                lines.append(f"[linha {i}] " + " | ".join(cells))
+        pages.append({"n": n, "metodo": "planilha", "aba": ws.title, "texto": "\n".join(lines)})
+    wb.close()
+    return pages
 
 
 def split_pages(text: str) -> list:
@@ -206,6 +233,9 @@ def read_document(data: bytes) -> tuple[str, list, str]:
         return kind, [{"n": n, "metodo": m, "texto": t} for n, m, t in pages], status
     if kind == "docx":
         return kind, [{"n": 1, "metodo": "docx", "texto": docx_text(data)}], "ok"
+    if kind == "xlsx":
+        pages = xlsx_pages(data)
+        return kind, pages, ("ok" if any(p["texto"] for p in pages) else "sem_texto")
     if kind == "zip":
         pages, statuses = [], []
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -286,10 +316,21 @@ def main(argv=None, api=None, fetch=download) -> int:
         log("A pasta de saída não pode ficar dentro do repositório.")
         return 4
     deadline = time.monotonic() + a.tempo_max * 60
-    ids = json.loads(a.ids.read_text(encoding="utf-8"))["ids"]
-    records = {r["id"]: r for r in json.loads(a.dados.read_text(encoding="utf-8"))["registros"]}
-    api = api or collect.Api(deadline=deadline)
+    listing = json.loads(a.ids.read_text(encoding="utf-8"))
     contracts, queue = {}, []
+    if "documentos" in listing:  # explicit public documents (e.g. official contract lists), no PNCP lookup
+        ids = []
+        for d in listing["documentos"]:
+            if not str(d.get("url", "")).startswith("https://"):
+                log(f"URL recusada (só https): {d.get('url')}")
+                return 2
+            queue.append({"id": d["id"], "origem": d.get("origem", "relacao"), "titulo": d.get("titulo", ""),
+                          "tipo_pncp": d.get("tipo", ""), "url": d["url"]})
+            contracts.setdefault(d["id"], {"documentos": [], "erros": []})["documentos"].append(d["url"])
+    else:
+        ids = listing["ids"]
+    records = {r["id"]: r for r in json.loads(a.dados.read_text(encoding="utf-8"))["registros"]} if ids else {}
+    api = api or (collect.Api(deadline=deadline) if ids else None)
     for cid in ids:
         rec = records.get(cid)
         if not rec:
@@ -298,7 +339,7 @@ def main(argv=None, api=None, fetch=download) -> int:
         docs, errors = list_documents(api, rec)
         contracts[cid] = {"documentos": [d["url"] for d in docs], "erros": errors}
         queue += docs
-    log(f"{len(queue)} documentos listados para {len(ids)} contratos")
+    log(f"{len(queue)} documentos listados para {len(contracts)} entradas")
     a.saida.mkdir(parents=True, exist_ok=True)
     done = []
     with (a.saida / "documentos.jsonl").open("w", encoding="utf-8") as out, \
