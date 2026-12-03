@@ -21,6 +21,7 @@ import concurrent.futures as cf
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -39,7 +40,12 @@ DOWNLOAD_BASE = "https://pncp.gov.br/pncp-api/v1"
 MAX_BYTES = 60 * 1024 * 1024
 OCR_MIN_CHARS = 40          # a page with fewer extracted characters is treated as scanned
 OCR_MAX_PAGES = 60          # per document; later pages are recorded as not read
-OCR_DPI = 200
+OCR_SCALES = (2400, 1600)   # longest side in pixels (about 200 and 135 dpi on A4); the second is the retry
+OCR_TIMEOUT = 240           # seconds per Tesseract call
+# One OpenMP thread per Tesseract process: with several workers in parallel, the default (all cores per
+# process) makes them compete and a single page can take minutes (run documentos-F-v4: 82 timeouts).
+OCR_ENV = {**os.environ, "OMP_THREAD_LIMIT": "1"}
+OCR_TIMED_OUT = "ocr_tempo_esgotado"
 W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -141,20 +147,27 @@ def needs_ocr(page_text: str) -> bool:
     return len(re.sub(r"\s", "", page_text or "")) < OCR_MIN_CHARS
 
 
-def run(cmd, timeout=180) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, timeout=timeout)
+def run(cmd, timeout=180, env=None) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, timeout=timeout, env=env)
 
 
-def ocr_page(pdf: Path, n: int, workdir: Path) -> str:
-    prefix = workdir / f"p{n}"
-    run(["pdftoppm", "-r", str(OCR_DPI), "-f", str(n), "-l", str(n), "-gray", "-png", str(pdf), str(prefix)])
-    images = sorted(workdir.glob(f"p{n}*.png"))
-    if not images:
-        return ""
-    res = run(["tesseract", str(images[0]), "stdout", "-l", "por", "--psm", "3"], timeout=240)
-    for im in images:
-        im.unlink(missing_ok=True)
-    return res.stdout.decode("utf-8", "replace")
+def ocr_page(pdf: Path, n: int, workdir: Path):
+    """Text of page n by OCR, or None when every attempt timed out."""
+    for scale in OCR_SCALES:
+        prefix = workdir / f"p{n}"
+        try:
+            run(["pdftoppm", "-scale-to", str(scale), "-f", str(n), "-l", str(n), "-gray", "-png", str(pdf), str(prefix)])
+            images = sorted(workdir.glob(f"p{n}-*.png")) or sorted(workdir.glob(f"p{n}*.png"))
+            if not images:
+                return ""
+            res = run(["tesseract", str(images[0]), "stdout", "-l", "por", "--psm", "3"], timeout=OCR_TIMEOUT, env=OCR_ENV)
+            return res.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            continue
+        finally:
+            for im in workdir.glob(f"p{n}*.png"):
+                im.unlink(missing_ok=True)
+    return None
 
 
 def pdf_pages(data: bytes) -> tuple[list, str]:
@@ -174,7 +187,12 @@ def pdf_pages(data: bytes) -> tuple[list, str]:
                     status = "ok_parcial"
                     continue
                 ocr_done += 1
-                out.append((i, "ocr", ocr_page(pdf, i, Path(d))))
+                text = ocr_page(pdf, i, Path(d))
+                if text is None:  # keep the rest of the document; the page is recorded as not read
+                    out.append((i, OCR_TIMED_OUT, ""))
+                    status = "ok_parcial"
+                else:
+                    out.append((i, "ocr", text))
             else:
                 out.append((i, "texto", t))
         return out, status

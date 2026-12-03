@@ -147,5 +147,17 @@ class MainTests(unittest.TestCase):
             self.assertEqual((got[0]["revisor"], got[0]["data_revisao"]), ("", ""))
 
 
+    def test_a_code_proposed_for_two_rows_is_flagged_on_both(self):
+        out = [{"id": "a", "numero_contrato_pncp": "01307-2025-PE", "codigo_sof_correto": "11316", "observacao": "x"},
+               {"id": "b", "numero_contrato_pncp": "2024/6627 - IG", "codigo_sof_correto": "11316", "observacao": "y"},
+               {"id": "c", "numero_contrato_pncp": "1", "codigo_sof_correto": "indeterminado", "observacao": "z"}]
+        report = [{"id": r["id"], "observacao": r["observacao"]} for r in out]
+        rd.flag_repeated_codes(out, report)
+        self.assertIn("2024/6627 - IG (b)", out[0]["observacao"])
+        self.assertIn("01307-2025-PE (a)", out[1]["observacao"])
+        self.assertEqual(out[2]["observacao"], "z")
+        self.assertTrue(report[0]["codigo_repetido"] and report[1]["codigo_repetido"])
+        self.assertNotIn("codigo_repetido", report[2])
+
 if __name__ == "__main__":
     unittest.main()

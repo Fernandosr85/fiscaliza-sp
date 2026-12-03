@@ -148,6 +148,26 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(pages[0]["metodo"], "ocr")
         self.assertIn("02168-2026", pages[0]["texto"].replace(" ", ""))
 
+    @unittest.skipUnless(TOOLS, "pdftotext/pdftoppm/tesseract not installed")
+    def test_ocr_timeout_keeps_the_document_and_retries_smaller(self):
+        calls = []
+        real_run = dx.run
+
+        def slow_tesseract(cmd, timeout=180, env=None):
+            if cmd[0] == "tesseract":
+                calls.append(env.get("OMP_THREAD_LIMIT") if env else None)
+                raise dx.subprocess.TimeoutExpired(cmd, timeout)
+            return real_run(cmd, timeout, env)
+
+        dx.run = slow_tesseract
+        try:
+            kind, pages, status = dx.read_document(scanned_pdf("CONTRATO 02168-2026"))
+        finally:
+            dx.run = real_run
+        self.assertEqual(status, "ok_parcial")
+        self.assertEqual(pages[0]["metodo"], dx.OCR_TIMED_OUT)
+        self.assertEqual(calls, ["1"] * len(dx.OCR_SCALES))  # one try per scale, single-threaded
+
     def test_process_records_download_errors_and_hashes(self):
         doc = {"id": "x", "url": "u", "origem": "contrato"}
         ok = dx.process(doc, fetch=lambda u: docx("abc"))

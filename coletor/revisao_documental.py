@@ -337,6 +337,27 @@ def load_docs(path: Path) -> dict:
     return by
 
 
+def flag_repeated_codes(out: list, report: list) -> None:
+    """A SOF code proposed for more than one row is flagged on each: SOF codes repeat across fiscal years,
+    so the code alone does not identify a contract and the reviewer must record the year with it."""
+    by_code = {}
+    for r in out:
+        if re.fullmatch(r"\d+", r["codigo_sof_correto"]):
+            by_code.setdefault(r["codigo_sof_correto"], []).append(r)
+    for code, rows in by_code.items():
+        if len(rows) < 2:
+            continue
+        for r in rows:
+            others = ", ".join(f"{o['numero_contrato_pncp']} ({o['id']})" for o in rows if o is not r)
+            note = (f"código SOF {code} também proposto para {others}; o código se repete entre exercícios, "
+                    f"conferir e registrar o exercício junto com o código")
+            r["observacao"] = f"{r['observacao']} {note}."
+            for x in report:
+                if x["id"] == r["id"]:
+                    x["observacao"] = r["observacao"]
+                    x["codigo_repetido"] = True
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Propõe decisões documentais para uma planilha de revisão.")
     p.add_argument("--planilha", type=Path, required=True)
@@ -358,6 +379,7 @@ def main(argv=None) -> int:
         report.append({"id": r["id"], "numero": r["numero_contrato_pncp"], "anterior": r.get("codigo_sof_correto", ""),
                        "proposta": d["codigo_sof_correto"], "nivel": d["nivel"], "docs": d["docs"],
                        "docs_legiveis": d["docs_legiveis"], "docs_ocr": d["docs_ocr"], "observacao": d["observacao"]})
+    flag_repeated_codes(out, report)
     with a.saida.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, delimiter=";")
         w.writeheader()
@@ -369,6 +391,9 @@ def main(argv=None) -> int:
         "documentos_com_ocr": sum(1 for x in all_docs if any(p.get("metodo") == "ocr" for p in x.get("paginas", []))),
         "por_nivel": dict(Counter(x["nivel"] for x in report)),
         "propostas": dict(Counter("codigo" if re.fullmatch(r"\d+", x["proposta"]) else x["proposta"] for x in report)),
+        "codigos_repetidos": sum(1 for x in report if x.get("codigo_repetido")),
+        "paginas_ocr_tempo_esgotado": sum(1 for x in all_docs for p in x.get("paginas", [])
+                                         if p.get("metodo") == "ocr_tempo_esgotado"),
     }
     a.relatorio.write_text(json.dumps({"indicadores": indicators, "linhas": report}, ensure_ascii=False, indent=1),
                            encoding="utf-8")
