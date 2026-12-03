@@ -1,0 +1,41 @@
+{
+ "descricao": "Contratos.gov.br: listas públicas de contratos de seis unidades compradoras, para localizar termos das amostras D e R.",
+ "documentos": [
+  {
+   "id": "CGOV-925068",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/925068",
+   "titulo": "Contratos.gov.br - contratos da UASG 925068 (Capela do Socorro)",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-925056",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/925056",
+   "titulo": "Contratos.gov.br - contratos da UASG 925056 (Governo Municipal)",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-925003",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/925003",
+   "titulo": "Contratos.gov.br - contratos da UASG 925003 (Saúde)",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-928728",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/928728",
+   "titulo": "Contratos.gov.br - contratos da UASG 928728 (SP Regula)",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-925020",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/925020",
+   "titulo": "Contratos.gov.br - contratos da UASG 925020 (Verde e Meio Ambiente)",
+   "origem": "relacao"
+  },
+  {
+   "id": "CGOV-925004",
+   "url": "https://contratos.comprasnet.gov.br/api/contrato/ug/925004",
+   "titulo": "Contratos.gov.br - contratos da UASG 925004 (Subprefeituras)",
+   "origem": "relacao"
+  }
+ ]
+}
