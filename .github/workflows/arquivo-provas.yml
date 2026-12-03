@@ -1,0 +1,97 @@
+name: Arquivo de provas da validação
+
+# Manual only. 'arquivar' downloads every evidence file named in a public URL list and keeps a copy as it
+# is today: the files (they carry personal data) go only encrypted, as assets of a release of this
+# repository (not into the git history); the public URL -> SHA-256 list and a summary with counts are
+# committed. 'conferir' downloads the same URLs again and reports which still serve the archived bytes.
+# See VALIDACAO.md and coletor/arquivo_provas.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "arquivar ou conferir"
+        required: true
+        default: "arquivar"
+        type: choice
+        options: [arquivar, conferir]
+      rotulo:
+        description: "Rótulo (letras, números, ponto, hífen), ex.: provas-F-v4"
+        required: true
+        default: "provas-F-v4"
+  # Monthly link check, to be enabled once the owner agrees (scheduled collections are paused):
+  # schedule:
+  #   - cron: "17 9 3 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arquivo-provas
+  cancel-in-progress: false
+
+jobs:
+  provas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MODO: ${{ inputs.modo || 'conferir' }}
+      ROTULO: ${{ inputs.rotulo || 'provas-F-v4' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Conferir entradas
+        run: |
+          [[ "$ROTULO" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Rótulo inválido." >&2; exit 1; }
+          if [ "$MODO" = arquivar ]; then
+            [ -f "validacao/${ROTULO}_urls.json" ] || { echo "Falta validacao/${ROTULO}_urls.json" >&2; exit 1; }
+          else
+            [ -f "validacao/${ROTULO}_hashes.json" ] || { echo "Falta validacao/${ROTULO}_hashes.json" >&2; exit 1; }
+          fi
+      - name: Testes
+        run: python -m unittest discover -s coletor -q
+      - name: Baixar e arquivar
+        if: env.MODO == 'arquivar'
+        run: |
+          python coletor/arquivo_provas.py baixar --lista "validacao/${ROTULO}_urls.json" --saida "$RUNNER_TEMP/pacote" \
+            --hashes "validacao/${ROTULO}_hashes.json" --resumo "validacao/${ROTULO}_resumo.json"
+      - name: Conferir os links
+        if: env.MODO == 'conferir'
+        run: |
+          python coletor/arquivo_provas.py conferir --hashes "validacao/${ROTULO}_hashes.json" \
+            --saida "$RUNNER_TEMP/pacote" --resumo "validacao/${ROTULO}_conferencia.json"
+      - name: Barreira de privacidade (arquivos públicos)
+        run: python coletor/privacy_gate.py validacao/${ROTULO}_*.json
+      - name: Lacrar e anexar à release
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          name="${ROTULO}-${MODO}-${stamp}"
+          tar -C "$RUNNER_TEMP/pacote" -cf - . | xz -1 -T0 > "$RUNNER_TEMP/p.tar.xz"
+          openssl rand -hex 32 > "$RUNNER_TEMP/k.txt"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$RUNNER_TEMP/p.tar.xz" \
+            -out "$RUNNER_TEMP/${name}.txz.enc" -pass "file:$RUNNER_TEMP/k.txt"
+          openssl pkeyutl -encrypt -pubin -inkey validacao/chave_publica.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/k.txt" -out "$RUNNER_TEMP/${name}.key.enc"
+          shred -u "$RUNNER_TEMP/k.txt" "$RUNNER_TEMP/p.tar.xz"
+          rm -r "$RUNNER_TEMP/pacote"
+          (cd "$RUNNER_TEMP" && split -b 1900m -d -a 2 "${name}.txz.enc" "${name}.txz.enc.part" && rm "${name}.txz.enc")
+          gh release view "$ROTULO" >/dev/null 2>&1 || \
+            gh release create "$ROTULO" --title "$ROTULO (cifrado)" \
+              --notes "Arquivo de provas da validação, só cifrado (RSA-OAEP + AES-256). Ver VALIDACAO.md."
+          gh release upload "$ROTULO" "$RUNNER_TEMP/${name}".* --clobber
+          sha256sum "$RUNNER_TEMP/${name}".* | sed "s#$RUNNER_TEMP/##" > "validacao/${ROTULO}_${MODO}_sha256.txt"
+          cat "validacao/${ROTULO}_${MODO}_sha256.txt"
+      - name: Salvar (lista de hashes e resumo públicos)
+        run: |
+          git config user.name "fiscaliza-sp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add validacao/${ROTULO}_*
+          git diff --cached --quiet || git commit -m "Evidence archive ${ROTULO} (${MODO})"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}"
+          git push
