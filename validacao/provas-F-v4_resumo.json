@@ -1,0 +1,12 @@
+{
+  "urls": 304,
+  "por_situacao": {
+    "arquivado": 304
+  },
+  "bytes": 323363020,
+  "por_tipo": {
+    "pdf": 297,
+    "texto": 2,
+    "xlsx": 5
+  }
+}

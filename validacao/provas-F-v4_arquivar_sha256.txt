@@ -1,0 +1,2 @@
+7dcd37541564ff7b078ff3bfaf54ee3b7842566e1d0bc0b4869646d6ea92aea9  provas-F-v4-arquivar-20261203T142759Z.key.enc
+50b8e6c68b771d99c0dbbfd85c128c73dd510209e19c92bd2d9990ccdc375da2  provas-F-v4-arquivar-20261203T142759Z.txz.enc.part00
