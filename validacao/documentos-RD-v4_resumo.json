@@ -1,0 +1,30 @@
+{
+  "contratos": 200,
+  "documentos": 493,
+  "documentos_por_origem": {
+    "compra": 232,
+    "contrato": 218,
+    "termo": 43
+  },
+  "documentos_por_status": {
+    "ok": 450,
+    "ok_parcial": 43
+  },
+  "documentos_por_tipo": {
+    "docx": 1,
+    "pdf": 420,
+    "zip": 72
+  },
+  "paginas": 11005,
+  "paginas_por_metodo": {
+    "docx": 24,
+    "nao_lida_limite_ocr": 50,
+    "ocr": 920,
+    "ocr_binarizado": 1,
+    "pdf_bruto_como_texto": 41,
+    "planilha": 73,
+    "texto": 9896
+  },
+  "contratos_sem_documento": 0,
+  "contratos_com_erro_de_listagem": 0
+}
