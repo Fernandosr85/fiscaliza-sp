@@ -1,0 +1,25 @@
+{
+  "contratos": 14,
+  "documentos": 41,
+  "documentos_por_origem": {
+    "compra": 25,
+    "contrato": 16
+  },
+  "documentos_por_status": {
+    "ok": 38,
+    "ok_parcial": 3
+  },
+  "documentos_por_tipo": {
+    "pdf": 40,
+    "zip": 1
+  },
+  "paginas": 394,
+  "paginas_por_metodo": {
+    "ocr": 120,
+    "ocr_binarizado": 11,
+    "pdf_bruto_como_texto": 3,
+    "texto": 260
+  },
+  "contratos_sem_documento": 0,
+  "contratos_com_erro_de_listagem": 0
+}
