@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-03T21:45:25+00:00",
+ "gerado_em": "2026-12-04T00:17:13+00:00",
  "descricao": "Órgãos do Executivo municipal de São Paulo que publicam no PNCP. Diagnóstico manual: não altera a lista de órgãos coletados nem a base do site.",
  "periodo": {
   "compras": [
@@ -15,13 +15,220 @@
   "cnpjs_executivo": 66,
   "monitorados": 11,
   "nao_monitorados": 55,
-  "contratos_monitorados": 0,
-  "contratos_nao_monitorados": 0,
-  "compras_no_periodo": 0,
-  "compras_por_modalidade": {},
+  "contratos_monitorados": 75,
+  "contratos_nao_monitorados": 875,
+  "compras_no_periodo": 3946,
+  "compras_por_modalidade": {
+   "Inexigibilidade": 1438,
+   "Pregão - Eletrônico": 1262,
+   "Dispensa": 1125,
+   "Concorrência - Eletrônica": 77,
+   "Concorrência - Presencial": 29,
+   "Credenciamento": 12,
+   "Concurso": 3
+  },
   "monitorados_sem_compras_no_periodo": []
  },
  "orgaos": [
+  {
+   "cnpj": "05546795000151",
+   "razao_social": "SUBPREFEITURA BUTANTA",
+   "monitorado": false,
+   "contratos_desde_2021": 477,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 5,
+   "compras_por_modalidade": {
+    "Dispensa": 5
+   },
+   "unidades": [
+    {
+     "codigo": "925066",
+     "nome": "PMSP - SUBPREFEITURA BUTANTÃ",
+     "compras": 5
+    }
+   ]
+  },
+  {
+   "cnpj": "05510098000140",
+   "razao_social": "SUBPREFEITURA M'BOI MIRIM",
+   "monitorado": false,
+   "contratos_desde_2021": 125,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 5,
+   "compras_por_modalidade": {
+    "Dispensa": 5
+   },
+   "unidades": [
+    {
+     "codigo": "925081",
+     "nome": "PMSP - SUBPREFEITURA M'BOI MIRIM",
+     "compras": 5
+    }
+   ]
+  },
+  {
+   "cnpj": "05245375000135",
+   "razao_social": "SECRETARIA MUNICIPAL DE SEGURANCA URBANA - SMSU",
+   "monitorado": false,
+   "contratos_desde_2021": 88,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 15,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 9,
+    "Dispensa": 6
+   },
+   "unidades": [
+    {
+     "codigo": "926079",
+     "nome": "PMSP - SECRETARIA MUNICIPAL SEGURANÇA URBANA",
+     "compras": 15
+    }
+   ]
+  },
+  {
+   "cnpj": "05535758000148",
+   "razao_social": "SUBPREFEITURA SAO MIGUEL PAULISTA",
+   "monitorado": false,
+   "contratos_desde_2021": 46,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 2,
+   "compras_por_modalidade": {
+    "Dispensa": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925090",
+     "nome": "PMSP - SUBPREFEITURA SÃO MIGUEL",
+     "compras": 2
+    }
+   ]
+  },
+  {
+   "cnpj": "04537740000112",
+   "razao_social": "SECRETARIA MUNICIPAL DE DESENVOLVIMENTO ECONOMICO E TRABALHO",
+   "monitorado": false,
+   "contratos_desde_2021": 45,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 4,
+   "compras_por_modalidade": {
+    "Dispensa": 3,
+    "Pregão - Eletrônico": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925064",
+     "nome": "PMSP - SECRETARIA DE DESENV.ECO.E DO TRABALHO",
+     "compras": 4
+    }
+   ]
+  },
+  {
+   "cnpj": "05494401000169",
+   "razao_social": "SUBPREFEITURA PARELHEIROS",
+   "monitorado": false,
+   "contratos_desde_2021": 42,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 24,
+   "compras_por_modalidade": {
+    "Dispensa": 18,
+    "Concorrência - Presencial": 5,
+    "Pregão - Eletrônico": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925083",
+     "nome": "PMSP - SUBPREFEITURA PARELHEIROS",
+     "compras": 24
+    }
+   ]
+  },
+  {
+   "cnpj": "05568649000127",
+   "razao_social": "SUBPREFEITURA SANTO AMARO",
+   "monitorado": false,
+   "contratos_desde_2021": 28,
+   "janelas_com_falha": 3,
+   "na_base_atual": null,
+   "compras_no_periodo": 6,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 5,
+    "Dispensa": 1
+   },
+   "unidades": [
+    {
+     "codigo": "927353",
+     "nome": "PMSP - SUBPREFEITURA SANTO AMARO",
+     "compras": 6
+    }
+   ]
+  },
+  {
+   "cnpj": "05529895000170",
+   "razao_social": "SUBPREFEITURA CIDADE TIRADENTES",
+   "monitorado": false,
+   "contratos_desde_2021": 11,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 14,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 11,
+    "Dispensa": 2,
+    "Concorrência - Eletrônica": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925071",
+     "nome": "PMSP - SUBPREFEITURA CIDADE TIRADENTES",
+     "compras": 14
+    }
+   ]
+  },
+  {
+   "cnpj": "04545693000159",
+   "razao_social": "SECRETARIA MUNICIPAL DE JUSTICA",
+   "monitorado": false,
+   "contratos_desde_2021": 9,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 1,
+   "compras_por_modalidade": {
+    "Dispensa": 1
+   },
+   "unidades": [
+    {
+     "codigo": "929653",
+     "nome": "SECRETARIA MUNICIPAL DE JUSTIÇA",
+     "compras": 1
+    }
+   ]
+  },
+  {
+   "cnpj": "05539998000110",
+   "razao_social": "SUBPREFEITURA PERUS/ANHANGUERA",
+   "monitorado": false,
+   "contratos_desde_2021": 4,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 14,
+   "compras_por_modalidade": {
+    "Dispensa": 11,
+    "Pregão - Eletrônico": 2,
+    "Concorrência - Eletrônica": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925085",
+     "nome": "PMSP - SUBPREFEITURA PERUS/ANHANGUERA",
+     "compras": 14
+    }
+   ]
+  },
   {
    "cnpj": "29599447000100",
    "razao_social": "CONTROLADORIA GERAL DO MUNICIPIO",
@@ -374,26 +581,6 @@
    ]
   },
   {
-   "cnpj": "04537740000112",
-   "razao_social": "SECRETARIA MUNICIPAL DE DESENVOLVIMENTO ECONOMICO E TRABALHO",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 4,
-   "compras_por_modalidade": {
-    "Dispensa": 3,
-    "Pregão - Eletrônico": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925064",
-     "nome": "PMSP - SECRETARIA DE DESENV.ECO.E DO TRABALHO",
-     "compras": 4
-    }
-   ]
-  },
-  {
    "cnpj": "07420613000127",
    "razao_social": "SECRETARIA MUNICIPAL DE DIREITOS HUMANOS E CIDADANIA",
    "monitorado": false,
@@ -539,45 +726,6 @@
    ]
   },
   {
-   "cnpj": "04545693000159",
-   "razao_social": "SECRETARIA MUNICIPAL DE JUSTICA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 1,
-   "compras_por_modalidade": {
-    "Dispensa": 1
-   },
-   "unidades": [
-    {
-     "codigo": "929653",
-     "nome": "SECRETARIA MUNICIPAL DE JUSTIÇA",
-     "compras": 1
-    }
-   ]
-  },
-  {
-   "cnpj": "05245375000135",
-   "razao_social": "SECRETARIA MUNICIPAL DE SEGURANCA URBANA - SMSU",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 15,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 9,
-    "Dispensa": 6
-   },
-   "unidades": [
-    {
-     "codigo": "926079",
-     "nome": "PMSP - SECRETARIA MUNICIPAL SEGURANÇA URBANA",
-     "compras": 15
-    }
-   ]
-  },
-  {
    "cnpj": "33840043000134",
    "razao_social": "SECRETARIA MUNICIPAL DE URBANISMO E LICENCIAMENTO",
    "monitorado": false,
@@ -619,25 +767,6 @@
    ]
   },
   {
-   "cnpj": "05546795000151",
-   "razao_social": "SUBPREFEITURA BUTANTA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 5,
-   "compras_por_modalidade": {
-    "Dispensa": 5
-   },
-   "unidades": [
-    {
-     "codigo": "925066",
-     "nome": "PMSP - SUBPREFEITURA BUTANTÃ",
-     "compras": 5
-    }
-   ]
-  },
-  {
    "cnpj": "05604369000127",
    "razao_social": "SUBPREFEITURA CAMPO LIMPO",
    "monitorado": false,
@@ -675,27 +804,6 @@
      "codigo": "925070",
      "nome": "PMSP - SUBPREFEITURA CIDADE ADEMAR",
      "compras": 42
-    }
-   ]
-  },
-  {
-   "cnpj": "05529895000170",
-   "razao_social": "SUBPREFEITURA CIDADE TIRADENTES",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 14,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 11,
-    "Dispensa": 2,
-    "Concorrência - Eletrônica": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925071",
-     "nome": "PMSP - SUBPREFEITURA CIDADE TIRADENTES",
-     "compras": 14
     }
    ]
   },
@@ -884,25 +992,6 @@
    ]
   },
   {
-   "cnpj": "05510098000140",
-   "razao_social": "SUBPREFEITURA M'BOI MIRIM",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 5,
-   "compras_por_modalidade": {
-    "Dispensa": 5
-   },
-   "unidades": [
-    {
-     "codigo": "925081",
-     "nome": "PMSP - SUBPREFEITURA M'BOI MIRIM",
-     "compras": 5
-    }
-   ]
-  },
-  {
    "cnpj": "05611299000134",
    "razao_social": "SUBPREFEITURA MOOCA",
    "monitorado": false,
@@ -919,27 +1008,6 @@
      "codigo": "925082",
      "nome": "PMSP - SUBPREFEITURA MOOCA",
      "compras": 18
-    }
-   ]
-  },
-  {
-   "cnpj": "05494401000169",
-   "razao_social": "SUBPREFEITURA PARELHEIROS",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 24,
-   "compras_por_modalidade": {
-    "Dispensa": 18,
-    "Concorrência - Presencial": 5,
-    "Pregão - Eletrônico": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925083",
-     "nome": "PMSP - SUBPREFEITURA PARELHEIROS",
-     "compras": 24
     }
    ]
   },
@@ -965,27 +1033,6 @@
    ]
   },
   {
-   "cnpj": "05539998000110",
-   "razao_social": "SUBPREFEITURA PERUS/ANHANGUERA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 14,
-   "compras_por_modalidade": {
-    "Dispensa": 11,
-    "Pregão - Eletrônico": 2,
-    "Concorrência - Eletrônica": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925085",
-     "nome": "PMSP - SUBPREFEITURA PERUS/ANHANGUERA",
-     "compras": 14
-    }
-   ]
-  },
-  {
    "cnpj": "05652348000187",
    "razao_social": "SUBPREFEITURA SANTANA/TUCURUVI",
    "monitorado": false,
@@ -1002,26 +1049,6 @@
      "codigo": "925088",
      "nome": "PMSP - SUBPREFEITURA SANTANA/TUCURUVI",
      "compras": 14
-    }
-   ]
-  },
-  {
-   "cnpj": "05568649000127",
-   "razao_social": "SUBPREFEITURA SANTO AMARO",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 6,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 5,
-    "Dispensa": 1
-   },
-   "unidades": [
-    {
-     "codigo": "927353",
-     "nome": "PMSP - SUBPREFEITURA SANTO AMARO",
-     "compras": 6
     }
    ]
   },
@@ -1047,29 +1074,10 @@
    ]
   },
   {
-   "cnpj": "05535758000148",
-   "razao_social": "SUBPREFEITURA SAO MIGUEL PAULISTA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 2,
-   "compras_por_modalidade": {
-    "Dispensa": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925090",
-     "nome": "PMSP - SUBPREFEITURA SÃO MIGUEL",
-     "compras": 2
-    }
-   ]
-  },
-  {
    "cnpj": "05499294000161",
    "razao_social": "SUBPREFEITURA SE",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 19,
@@ -1090,7 +1098,7 @@
    "cnpj": "05515743000118",
    "razao_social": "SUBPREFEITURA VILA MARIA/VILA GUILHERME",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 13,
@@ -1145,6 +1153,27 @@
      "codigo": "925093",
      "nome": "PMSP - SUBPREFEITURA VILA PRUDENTE",
      "compras": 22
+    }
+   ]
+  },
+  {
+   "cnpj": "05563306000170",
+   "razao_social": "SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+   "monitorado": true,
+   "contratos_desde_2021": 75,
+   "janelas_com_falha": 0,
+   "na_base_atual": 75,
+   "compras_no_periodo": 9,
+   "compras_por_modalidade": {
+    "Dispensa": 4,
+    "Pregão - Eletrônico": 3,
+    "Concorrência - Eletrônica": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925069",
+     "nome": "PMSP - SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+     "compras": 9
     }
    ]
   },
@@ -1452,27 +1481,6 @@
      "codigo": "925068",
      "nome": "PMSP - SUBPREFEITURA CAPELA DO SOCORRO",
      "compras": 20
-    }
-   ]
-  },
-  {
-   "cnpj": "05563306000170",
-   "razao_social": "SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 75,
-   "compras_no_periodo": 9,
-   "compras_por_modalidade": {
-    "Dispensa": 4,
-    "Pregão - Eletrônico": 3,
-    "Concorrência - Eletrônica": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925069",
-     "nome": "PMSP - SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
-     "compras": 9
     }
    ]
   }
