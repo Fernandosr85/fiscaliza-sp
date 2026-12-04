@@ -438,10 +438,11 @@ def collect_window(api: Api, cnpj: str, a: dt.date, b: dt.date, rows: dict, stat
             failed.append(pending)
 
 
-def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict, failed: list | None = None) -> dict:
+def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict, failed: list | None = None,
+                window_days: int = WINDOW_DAYS) -> dict:
     rows = {}
     failed = [] if failed is None else failed
-    for a, b in windows(start, end):
+    for a, b in windows(start, end, window_days):
         collect_window(api, cnpj, a, b, rows, stats, failed)
         log(f"{cnpj} {a}..{b}: {len(rows)} contratos únicos até aqui")
     return rows
@@ -842,6 +843,9 @@ def parse_args(argv=None):
                    help="varre N dias recentes de publicações nacionais para descobrir novos CNPJs municipais")
     p.add_argument("--max-paginas-descoberta", type=int, default=40)
     p.add_argument("--atraso", type=float, default=0.3, help="pausa entre requisições, em segundos")
+    p.add_argument("--janela-dias", type=int, default=WINDOW_DAYS,
+                   help="tamanho das janelas de publicação (janelas que falham são divididas ao meio)")
+    p.add_argument("--timeout", type=float, default=30, help="tempo máximo de cada requisição, em segundos")
     p.add_argument("--tempo-max", type=float, default=0,
                    help="minutos de trabalho antes de salvar e encerrar (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DATA_DIR)
@@ -865,7 +869,7 @@ def main(argv=None, api: Api | None = None) -> int:
         log(f"Base de amostra gerada: {meta['total']} contratos em {a.saida}")
         return 0
 
-    api = api or Api(delay=a.atraso)
+    api = api or Api(delay=a.atraso, timeout=a.timeout)
     if a.tempo_max > 0 and api.deadline is None:
         api.deadline = api.clock() + a.tempo_max * 60
     end = a.fim or today_sp()
@@ -923,7 +927,7 @@ def main(argv=None, api: Api | None = None) -> int:
     failed: list = []
     for cnpj, org_start, org_end in plan:
         log(f"== {cnpj} {orgs[cnpj]['nome'] if isinstance(orgs[cnpj], dict) else orgs[cnpj]} {org_start}..{org_end}")
-        for r in collect_org(api, cnpj, org_start, org_end, stats, failed).values():
+        for r in collect_org(api, cnpj, org_start, org_end, stats, failed, a.janela_dias).values():
             old = fresh.get(r["id"])
             if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
                 fresh[r["id"]] = r

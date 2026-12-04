@@ -154,6 +154,14 @@ class CollectionTests(unittest.TestCase):
         span = (dt.date.fromisoformat(w["fim"]) - dt.date.fromisoformat(w["inicio"])).days + 1
         self.assertLessEqual(span, collect.MIN_SPLIT_DAYS)
 
+    def test_window_size_sets_the_number_of_queries(self):
+        api = FakeApi([(collect.API_CONSULTA + "/contratos", lambda u, p: {"data": [], "totalPaginas": 1})])
+        collect.collect_org(api, CNPJ, dt.date(2021, 1, 1), dt.date(2026, 11, 30), {"ignorados": 0}, [], 365)
+        spans = [(dt.datetime.strptime(p["dataFinal"], "%Y%m%d") - dt.datetime.strptime(p["dataInicial"], "%Y%m%d")).days
+                 for _, p in api.calls]
+        self.assertEqual(len(api.calls), 6)
+        self.assertLessEqual(max(spans), 364)
+
     def test_outage_stops_quickly_and_keeps_everything_pending(self):
         def down(url, p):
             raise RuntimeError("HTTP Error 500")

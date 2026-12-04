@@ -18,6 +18,18 @@ on:
         description: "Máximo de contratos com aditivos/documentos buscados nesta execução"
         required: false
         default: "1500"
+      descobrir_dias:
+        description: "Dias de publicações nacionais varridos em busca de órgãos novos (0 = não descobrir)"
+        required: false
+        default: "2"
+      janela_dias:
+        description: "Tamanho das janelas de publicação consultadas (dias)"
+        required: false
+        default: "90"
+      timeout:
+        description: "Tempo máximo de cada requisição ao PNCP (segundos)"
+        required: false
+        default: "30"
 
 permissions:
   contents: write
@@ -26,9 +38,8 @@ permissions:
 
 concurrency:
   group: fiscaliza-sp
-  # Temporário: o envio que pausou a coleta cancela qualquer execução em andamento com código antigo.
-  # Voltar para false ao reativar a coleta automática.
-  cancel-in-progress: true
+  # A push must never cancel a manual collection in progress (it waits instead).
+  cancel-in-progress: false
 
 jobs:
   testes:
@@ -61,10 +72,14 @@ jobs:
         env:
           INICIO: ${{ github.event.inputs.inicio }}
           MAX_DETALHES: ${{ github.event.inputs.max_detalhes || '1500' }}
+          DESCOBRIR: ${{ github.event.inputs.descobrir_dias || '2' }}
+          JANELA: ${{ github.event.inputs.janela_dias || '90' }}
+          TIMEOUT: ${{ github.event.inputs.timeout || '30' }}
           FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           # Stop and save after 200 min so a slow or unstable PNCP never loses the whole run (job limit: 300 min).
-          args=(--descobrir-dias 2 --max-detalhes "$MAX_DETALHES" --tempo-max 200)
+          for v in "$DESCOBRIR" "$JANELA" "$TIMEOUT" "$MAX_DETALHES"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Entrada inválida: $v" >&2; exit 1; }; done
+          args=(--descobrir-dias "$DESCOBRIR" --janela-dias "$JANELA" --timeout "$TIMEOUT" --max-detalhes "$MAX_DETALHES" --tempo-max 200)
           if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
           python coletor/collect.py "${args[@]}"
       - name: Cruzar com pagamentos do SOF (Prefeitura)

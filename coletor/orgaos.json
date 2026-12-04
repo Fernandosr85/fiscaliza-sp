@@ -12,7 +12,7 @@
     "origem": "lista inicial"
   },
   "05658440000154": {
-    "nome": "SMSUB / unidades associadas ao CNPJ",
+    "nome": "Subprefeitura Capela do Socorro",
     "origem": "lista inicial"
   },
   "08082743000160": {
@@ -28,19 +28,219 @@
     "origem": "lista inicial"
   },
   "45000431000196": {
-    "nome": "PMSP - SECRETARIA MUNICIPAL DE TURISMO",
+    "nome": "Secretaria Municipal de Turismo",
     "origem": "descoberto automaticamente em publicações de 2026-11-30"
   },
   "05563306000170": {
-    "nome": "SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+    "nome": "Subprefeitura Casa Verde/Cachoeirinha",
     "origem": "descoberto automaticamente em publicações de 2026-11-30"
   },
   "49269244000163": {
-    "nome": "SAO PAULO SECRETARIA MUNICIPAL DE CULTURA",
+    "nome": "Secretaria Municipal de Cultura",
     "origem": "descoberto automaticamente em publicações de 2026-11-30"
   },
   "46392114000125": {
-    "nome": "SECRETARIA MUNICIPAL DE EDUCACAO",
+    "nome": "Secretaria Municipal de Educação",
     "origem": "descoberto automaticamente em publicações de 2026-11-27"
+  },
+  "05587519000131": {
+    "nome": "Subprefeitura Aricanduva/Formosa/Carrão",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "06056497000146": {
+    "nome": "Subprefeitura Itaquera",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "19153572000139": {
+    "nome": "Subprefeitura Sapopemba",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05658353000105": {
+    "nome": "Subprefeitura Lapa",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05546795000151": {
+    "nome": "Subprefeitura Butantã",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05604369000127": {
+    "nome": "Subprefeitura Campo Limpo",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05587823000189": {
+    "nome": "Subprefeitura Cidade Ademar",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05529895000170": {
+    "nome": "Subprefeitura Cidade Tiradentes",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05667941000105": {
+    "nome": "Subprefeitura Guaianases",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05655070000100": {
+    "nome": "Subprefeitura Jaçanã/Tremembé",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05649898000147": {
+    "nome": "Subprefeitura Pinheiros",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05629151000127": {
+    "nome": "Subprefeitura Pirituba/Jaraguá",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05579739000113": {
+    "nome": "Subprefeitura Itaim Paulista",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05612822000147": {
+    "nome": "Subprefeitura Ermelino Matarazzo",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "06108854000172": {
+    "nome": "Subprefeitura Freguesia/Brasilândia",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05636771000193": {
+    "nome": "Subprefeitura Ipiranga",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05659015000180": {
+    "nome": "Subprefeitura Jabaquara",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05510098000140": {
+    "nome": "Subprefeitura M'Boi Mirim",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05611299000134": {
+    "nome": "Subprefeitura Mooca",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05494401000169": {
+    "nome": "Subprefeitura Parelheiros",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05640843000176": {
+    "nome": "Subprefeitura Penha",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05539998000110": {
+    "nome": "Subprefeitura Perus/Anhanguera",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05652348000187": {
+    "nome": "Subprefeitura Santana/Tucuruvi",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05568649000127": {
+    "nome": "Subprefeitura Santo Amaro",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05639268000191": {
+    "nome": "Subprefeitura São Mateus",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05535758000148": {
+    "nome": "Subprefeitura São Miguel Paulista",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05499294000161": {
+    "nome": "Subprefeitura Sé",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05515743000118": {
+    "nome": "Subprefeitura Vila Maria/Vila Guilherme",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05626770000168": {
+    "nome": "Subprefeitura Vila Mariana",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05969123000159": {
+    "nome": "Subprefeitura Vila Prudente",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "29599447000100": {
+    "nome": "Controladoria Geral do Município",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392072000122": {
+    "nome": "Procuradoria Geral do Município",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392155000111": {
+    "nome": "Secretaria Municipal de Mobilidade e Transportes",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392130000118": {
+    "nome": "Secretaria Municipal da Fazenda",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "60269453000140": {
+    "nome": "Secretaria Municipal de Assistência e Desenvolvimento Social",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "04537740000112": {
+    "nome": "Secretaria Municipal de Desenvolvimento Econômico e Trabalho",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "07420613000127": {
+    "nome": "Secretaria Municipal de Direitos Humanos e Cidadania",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392114001288": {
+    "nome": "Secretaria Municipal de Educação (segundo CNPJ)",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392122000171": {
+    "nome": "Secretaria Municipal de Esportes e Lazer",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "49269251000165": {
+    "nome": "Secretaria Municipal de Gestão",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392106000189": {
+    "nome": "Secretaria Municipal de Habitação",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392171000104": {
+    "nome": "Secretaria Municipal de Infraestrutura Urbana e Obras",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46392163000168": {
+    "nome": "Secretaria Municipal de Inovação e Tecnologia",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "04545693000159": {
+    "nome": "Secretaria Municipal de Justiça",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "05245375000135": {
+    "nome": "Secretaria Municipal de Segurança Urbana",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "33840043000134": {
+    "nome": "Secretaria Municipal de Urbanismo e Licenciamento",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "07039800000165": {
+    "nome": "Fundação Paulistana de Educação, Tecnologia e Cultura",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "15913253000123": {
+    "nome": "Fundação Theatro Municipal de São Paulo",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "46854998000192": {
+    "nome": "Hospital do Servidor Público Municipal",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
+  },
+  "47109087000101": {
+    "nome": "Instituto de Previdência Municipal de São Paulo (Iprem)",
+    "origem": "descoberta manual no PNCP (diagnostico/orgaos_descoberta.json); incluído em 2026-12-04 com autorização do responsável"
   }
 }
