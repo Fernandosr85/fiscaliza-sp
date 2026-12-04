@@ -97,10 +97,14 @@ def scan_purchases(api, start: dt.date, end: dt.date, found: dict, others: dict,
     return totals
 
 
-def count_contracts(api, cnpj: str, start: dt.date, end: dt.date) -> tuple[int, int]:
-    """Contracts/commitment notes published by `cnpj` in [start, end]; returns (total, failed windows)."""
+def count_contracts(api, cnpj: str, start: dt.date, end: dt.date, window_days: int = WINDOW_DAYS) -> tuple[int, int]:
+    """Contracts/commitment notes published by `cnpj` in [start, end]; returns (total, failed windows).
+
+    Wide windows mean fewer slow calls; if PNCP refuses the window size, the count restarts with the
+    collector's own window size.
+    """
     total, failed = 0, 0
-    for a, b in windows(start, end, WINDOW_DAYS):
+    for i, (a, b) in enumerate(windows(start, end, window_days)):
         params = dict(dataInicial=a.strftime("%Y%m%d"), dataFinal=b.strftime("%Y%m%d"), cnpjOrgao=cnpj, pagina=1)
         res = None
         for size in (10, 500):
@@ -110,13 +114,48 @@ def count_contracts(api, cnpj: str, start: dt.date, end: dt.date) -> tuple[int, 
             except OutOfTime:
                 raise
             except Exception as exc:  # noqa: BLE001
-                if size == 500 or "400" not in str(exc):
+                msg = str(exc)
+                refused = any(c in msg for c in ("400", "422"))
+                if refused and i == 0 and size == 500 and window_days > WINDOW_DAYS:
+                    return count_contracts(api, cnpj, start, end, WINDOW_DAYS)
+                if size == 500 or not refused:
                     failed += 1
                     res = False
                     break
         if res:
             total += int(res.get("totalRegistros") or 0)
     return total, failed
+
+
+def count_all(cnpjs, start, end, api=None, workers: int = 4, delay: float = 0.3, deadline=None,
+              window_days: int = 365) -> tuple[dict, bool]:
+    """Count contracts for many CNPJs; with no injected api, one client per worker thread."""
+    counts, timed_out = {}, False
+    if api is not None or workers <= 1:
+        client = api or Api(delay=delay, deadline=deadline)
+        for cnpj in cnpjs:
+            try:
+                counts[cnpj] = count_contracts(client, cnpj, start, end, window_days)
+            except OutOfTime:
+                return counts, True
+            log(f"{cnpj}: {counts[cnpj][0]} contratos desde {start}")
+        return counts, False
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(cnpj):
+        try:
+            return cnpj, count_contracts(Api(delay=delay, deadline=deadline), cnpj, start, end, window_days)
+        except OutOfTime:
+            return cnpj, None
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for cnpj, res in pool.map(one, cnpjs):
+            if res is None:
+                timed_out = True
+                continue
+            counts[cnpj] = res
+            log(f"{cnpj}: {res[0]} contratos desde {start}")
+    return counts, timed_out
 
 
 def build_report(found: dict, others: dict, known: dict, counts: dict, in_base: dict, totals: Counter,
@@ -170,6 +209,8 @@ def parse_args(argv=None):
     p.add_argument("--atraso", type=float, default=0.3)
     p.add_argument("--tempo-max", type=float, default=0, help="minutos (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DEFAULT_OUT)
+    p.add_argument("--paralelo", type=int, default=4, help="consultas de contagem simultâneas")
+    p.add_argument("--janela-dias", type=int, default=365, help="janela das contagens (cai para 90 se recusada)")
     p.add_argument("--retomar", action="store_true",
                    help="reaproveita a varredura de compras do relatório em --saida e só completa as contagens nulas")
     return p.parse_args(argv)
@@ -193,6 +234,7 @@ def load_previous(path: Path):
 
 def main(argv=None, api=None) -> int:
     a = parse_args(argv)
+    injected = api
     api = api or Api(delay=a.atraso)
     if a.tempo_max > 0 and api.deadline is None:
         api.deadline = api.clock() + a.tempo_max * 60
@@ -217,15 +259,12 @@ def main(argv=None, api=None) -> int:
             warnings.append("tempo máximo atingido na varredura de compras; resultado parcial")
             api.deadline = api.clock() + 30 * 60 if api.deadline is not None else None  # keep time to count
         start_c = a.inicio_contratos
-    for cnpj in sorted(set(found) | set(known)):
-        if cnpj in counts:
-            continue
-        try:
-            counts[cnpj] = count_contracts(api, cnpj, start_c, end)
-        except OutOfTime:
-            warnings.append("tempo máximo atingido na contagem de contratos; contagens faltantes ficam nulas")
-            break
-        log(f"{cnpj}: {counts[cnpj][0]} contratos desde {start_c}")
+    todo = [c for c in sorted(set(found) | set(known)) if c not in counts]
+    fresh, timed_out = count_all(todo, start_c, end, api=injected, workers=a.paralelo, delay=a.atraso,
+                                 deadline=getattr(api, "deadline", None), window_days=a.janela_dias)
+    counts.update(fresh)
+    if timed_out:
+        warnings.append("tempo máximo atingido na contagem de contratos; contagens faltantes ficam nulas")
     report = build_report(found, others, known, counts, in_base, totals, period, warnings,
                           dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     a.saida.parent.mkdir(parents=True, exist_ok=True)

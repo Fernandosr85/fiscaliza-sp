@@ -68,6 +68,32 @@ class DiscoveryTests(unittest.TestCase):
         api = FakeApi({}, {"11111111000111": 7})
         total, failed = do.count_contracts(api, "11111111000111", dt.date(2025, 1, 1), dt.date(2025, 12, 31))
         self.assertEqual((total, failed), (7 * 5, 0))  # five 90-day windows
+        self.assertEqual(do.count_contracts(api, "11111111000111", dt.date(2025, 1, 1), dt.date(2025, 12, 31), 365),
+                         (7, 0))
+
+    def test_refused_wide_window_falls_back_to_collector_windows(self):
+        class Refusing(FakeApi):
+            def get(self, url, params=None):
+                a, b = (dt.datetime.strptime(params[k], "%Y%m%d") for k in ("dataInicial", "dataFinal"))
+                if (b - a).days >= 90:
+                    raise RuntimeError("HTTP Error 422: Unprocessable")
+                return super().get(url, params)
+        api = Refusing({}, {"11111111000111": 2})
+        self.assertEqual(do.count_contracts(api, "11111111000111", dt.date(2025, 1, 1), dt.date(2025, 12, 31), 365),
+                         (2 * 5, 0))
+
+    def test_parallel_counts_use_one_client_per_worker(self):
+        made = []
+
+        class Client(FakeApi):
+            def __init__(self, delay=0.3, deadline=None):
+                super().__init__({}, {"1": 1, "2": 2, "3": 3})
+                made.append(self)
+        with mock.patch.object(do, "Api", Client):
+            counts, late = do.count_all(["1", "2", "3"], dt.date(2025, 1, 1), dt.date(2025, 3, 31), workers=3)
+        self.assertEqual({k: v[0] for k, v in counts.items()}, {"1": 1, "2": 2, "3": 3})
+        self.assertFalse(late)
+        self.assertEqual(len(made), 3)
 
     def test_main_writes_report_without_touching_the_agency_list(self):
         p = {("202501", 8): [purchase("11111111000111", "SUBPREFEITURA A")]}
