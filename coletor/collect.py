@@ -448,6 +448,41 @@ def collect_org(api: Api, cnpj: str, start: dt.date, end: dt.date, stats: dict, 
     return rows
 
 
+
+def run_plan(plan, orgs, api: Api, stats: dict, failed: list, window_days: int = WINDOW_DAYS, workers: int = 1,
+             delay: float = 0.3, timeout: float = 30):
+    """Collect every (cnpj, start, end) of the plan, in plan order.
+
+    With workers > 1, each worker thread has its own client sharing the run's deadline; PNCP answers slowly
+    (often 504 after a minute), so overlapping the waits is what makes a first load fit in one run.
+    """
+    def label(cnpj):
+        o = orgs.get(cnpj)
+        return o["nome"] if isinstance(o, dict) else o
+
+    if workers <= 1:
+        for cnpj, s, e in plan:
+            log(f"== {cnpj} {label(cnpj)} {s}..{e}")
+            yield collect_org(api, cnpj, s, e, stats, failed, window_days)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(item):
+        cnpj, s, e = item
+        client = Api(delay=delay, timeout=timeout, deadline=api.deadline)
+        local_stats, local_failed = {"ignorados": 0}, []
+        log(f"== {cnpj} {label(cnpj)} {s}..{e}")
+        rows = collect_org(client, cnpj, s, e, local_stats, local_failed, window_days)
+        return rows, local_stats, local_failed, client.unavailable
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for rows, local_stats, local_failed, unavailable in pool.map(one, plan):
+            stats["ignorados"] += local_stats["ignorados"]
+            failed.extend(local_failed)
+            if unavailable:
+                api.unavailable = True
+            yield rows
+
 def is_sp_municipal_executive(x: dict) -> bool:
     org = x.get("orgaoEntidade") or {}
     unit = x.get("unidadeOrgao") or {}
@@ -846,6 +881,7 @@ def parse_args(argv=None):
     p.add_argument("--janela-dias", type=int, default=WINDOW_DAYS,
                    help="tamanho das janelas de publicação (janelas que falham são divididas ao meio)")
     p.add_argument("--timeout", type=float, default=30, help="tempo máximo de cada requisição, em segundos")
+    p.add_argument("--paralelo", type=int, default=1, help="órgãos consultados ao mesmo tempo")
     p.add_argument("--tempo-max", type=float, default=0,
                    help="minutos de trabalho antes de salvar e encerrar (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DATA_DIR)
@@ -869,6 +905,7 @@ def main(argv=None, api: Api | None = None) -> int:
         log(f"Base de amostra gerada: {meta['total']} contratos em {a.saida}")
         return 0
 
+    injected = api is not None
     api = api or Api(delay=a.atraso, timeout=a.timeout)
     if a.tempo_max > 0 and api.deadline is None:
         api.deadline = api.clock() + a.tempo_max * 60
@@ -887,21 +924,44 @@ def main(argv=None, api: Api | None = None) -> int:
 
     errors = []
     covered = {r.get("orgao_cnpj") for r in base.values()}
-    plan = []  # (cnpj, start, end)
-    for cnpj in orgs:
-        org_start = start if (not base or cnpj in covered or a.inicio) else BACKFILL_START
-        if org_start != start:
-            log(f"{cnpj} sem contratos na base: carga completa desde {org_start}")
-        plan.append((cnpj, org_start, end))
     previous_meta = load_dataset(a.saida / "meta.json") if base else {}
+    pending_windows = []
     for w in previous_meta.get("janelas_pendentes") or []:
         try:
             ws, we = dt.date.fromisoformat(w["inicio"]), dt.date.fromisoformat(w["fim"])
         except (KeyError, TypeError, ValueError):
             continue
         if w.get("cnpj") in orgs and ws < start:
-            plan.append((w["cnpj"], ws, we))
-            log(f"repetindo janela pendente {w['cnpj']} {ws}..{we}")
+            pending_windows.append((w["cnpj"], ws, we))
+    pending_end = {}  # orgs whose pending windows cover their whole history, contiguously from BACKFILL_START
+    by_org = {}
+    for cnpj, ws, we in pending_windows:
+        by_org.setdefault(cnpj, []).append((ws, we))
+    for cnpj, spans in by_org.items():
+        spans.sort()
+        reach = spans[0][0] <= BACKFILL_START and spans[0][1]
+        for ws, we in spans[1:]:
+            if not reach or ws > reach + dt.timedelta(days=1):
+                reach = None
+                break
+            reach = max(reach, we)
+        if reach:
+            pending_end[cnpj] = reach
+    plan = []  # (cnpj, start, end)
+    for cnpj in orgs:
+        if base and not a.inicio and cnpj not in covered and cnpj in pending_end:
+            # An interrupted first load: its pending windows already cover the history, so only the days
+            # after them are new (avoids fetching the whole history twice).
+            if pending_end[cnpj] < end:
+                plan.append((cnpj, pending_end[cnpj] + dt.timedelta(days=1), end))
+            continue
+        org_start = start if (not base or cnpj in covered or a.inicio) else BACKFILL_START
+        if org_start != start:
+            log(f"{cnpj} sem contratos na base: carga completa desde {org_start}")
+        plan.append((cnpj, org_start, end))
+    for cnpj, ws, we in pending_windows:
+        plan.append((cnpj, ws, we))
+        log(f"repetindo janela pendente {cnpj} {ws}..{we}")
 
     if a.descobrir_dias > 0:
         days, d = [], end
@@ -925,9 +985,9 @@ def main(argv=None, api: Api | None = None) -> int:
     fresh = {}
     stats = {"ignorados": 0}
     failed: list = []
-    for cnpj, org_start, org_end in plan:
-        log(f"== {cnpj} {orgs[cnpj]['nome'] if isinstance(orgs[cnpj], dict) else orgs[cnpj]} {org_start}..{org_end}")
-        for r in collect_org(api, cnpj, org_start, org_end, stats, failed, a.janela_dias).values():
+    for rows in run_plan(plan, orgs, api, stats, failed, a.janela_dias, workers=1 if injected else a.paralelo,
+                         delay=a.atraso, timeout=a.timeout):
+        for r in rows.values():
             old = fresh.get(r["id"])
             if not old or r.get("atualizacao", "") >= old.get("atualizacao", ""):
                 fresh[r["id"]] = r

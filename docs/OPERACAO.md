@@ -29,6 +29,7 @@ O workflow `Coletar dados e publicar site` aceita, ao rodar manualmente:
 | `descobrir_dias` | 2 | dias de publicações nacionais varridos em busca de órgãos novos (0 = não descobrir) |
 | `janela_dias` | 90 | tamanho das janelas de publicação consultadas; janelas maiores fazem menos consultas |
 | `timeout` | 30 | tempo máximo de cada requisição ao PNCP, em segundos |
+| `paralelo` | 1 | órgãos consultados ao mesmo tempo; ajuda quando o PNCP responde devagar |
 
 Um envio de código durante a coleta não a cancela: a publicação seguinte espera a coleta terminar.
 

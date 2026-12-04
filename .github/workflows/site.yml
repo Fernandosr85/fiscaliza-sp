@@ -30,6 +30,10 @@ on:
         description: "Tempo máximo de cada requisição ao PNCP (segundos)"
         required: false
         default: "30"
+      paralelo:
+        description: "Órgãos consultados ao mesmo tempo"
+        required: false
+        default: "1"
 
 permissions:
   contents: write
@@ -75,11 +79,12 @@ jobs:
           DESCOBRIR: ${{ github.event.inputs.descobrir_dias || '2' }}
           JANELA: ${{ github.event.inputs.janela_dias || '90' }}
           TIMEOUT: ${{ github.event.inputs.timeout || '30' }}
+          PARALELO: ${{ github.event.inputs.paralelo || '1' }}
           FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           # Stop and save after 200 min so a slow or unstable PNCP never loses the whole run (job limit: 300 min).
-          for v in "$DESCOBRIR" "$JANELA" "$TIMEOUT" "$MAX_DETALHES"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Entrada inválida: $v" >&2; exit 1; }; done
-          args=(--descobrir-dias "$DESCOBRIR" --janela-dias "$JANELA" --timeout "$TIMEOUT" --max-detalhes "$MAX_DETALHES" --tempo-max 200)
+          for v in "$DESCOBRIR" "$JANELA" "$TIMEOUT" "$MAX_DETALHES" "$PARALELO"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Entrada inválida: $v" >&2; exit 1; }; done
+          args=(--descobrir-dias "$DESCOBRIR" --janela-dias "$JANELA" --timeout "$TIMEOUT" --paralelo "$PARALELO" --max-detalhes "$MAX_DETALHES" --tempo-max 200)
           if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
           python coletor/collect.py "${args[@]}"
       - name: Cruzar com pagamentos do SOF (Prefeitura)

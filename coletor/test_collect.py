@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -238,6 +239,48 @@ class CollectionTests(unittest.TestCase):
             self.assertIn(("20230101", "20230131"), first["13864377000130"])  # pending window retried
             data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
             self.assertEqual(len(data["registros"][0]["termos"]), 2)          # details preserved
+
+    def test_interrupted_first_load_is_resumed_not_restarted(self):
+        detailed = collect.build_from_sample(SAMPLE)[0]  # org 49269236000117
+        history = [{"cnpj": "13864377000130", "inicio": a, "fim": b} for a, b in
+                   (("2021-01-01", "2022-12-31"), ("2023-01-01", "2024-12-30"), ("2024-12-31", "2026-11-20"))]
+        partial = [{"cnpj": CNPJ, "inicio": "2023-01-01", "fim": "2023-01-31"}]  # does not start in 2021
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            collect.write_outputs(out, [detailed], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                  collect.DEFAULT_SITE_URL, [], pending_windows=history + partial)
+            api = FakeApi([])
+            collect.main(["--saida", d, "--fim", "2026-11-30", "--max-detalhes", "0"], api=api)
+            spans = {}
+            for url, p in api.calls:
+                spans.setdefault(p.get("cnpjOrgao"), set()).add((p["dataInicial"], p["dataFinal"]))
+            fms = spans["13864377000130"]
+            self.assertIn(("20261121", "20261130"), fms)                      # only the days after the queue
+            self.assertFalse(any(a == "20210101" and b == "20261130" for a, b in fms))  # no second full load
+            self.assertTrue(any(a == "20210101" for a, _ in fms) and any(b == "20261120" for _, b in fms))  # queue retried
+            self.assertTrue(any(a == "20210101" for a, _ in spans[CNPJ]))      # gaps in the queue: full load
+
+    def test_parallel_plan_keeps_order_and_merges_failures(self):
+        made = []
+
+        class Client:
+            def __init__(self, delay=0.3, timeout=30, deadline=None):
+                self.unavailable = False
+                made.append(self)
+
+        def fake_collect(api, cnpj, s, e, stats, failed, window_days):
+            if cnpj == "2":
+                failed.append({"cnpj": cnpj, "inicio": str(s), "fim": str(e)})
+                stats["ignorados"] += 1
+            return {cnpj: {"id": cnpj}}
+
+        plan = [(c, dt.date(2025, 1, 1), dt.date(2025, 2, 1)) for c in ("1", "2", "3")]
+        stats, failed = {"ignorados": 0}, []
+        main_api = collect.Api(delay=0)
+        with mock.patch.object(collect, "Api", Client), mock.patch.object(collect, "collect_org", fake_collect):
+            rows = list(collect.run_plan(plan, {}, main_api, stats, failed, workers=3))
+        self.assertEqual([list(r) for r in rows], [["1"], ["2"], ["3"]])
+        self.assertEqual((stats["ignorados"], len(failed), len(made)), (1, 1, 3))
 
     def test_merge_keeps_details_and_newer_version(self):
         detailed = collect.build_from_sample(SAMPLE)[0]
