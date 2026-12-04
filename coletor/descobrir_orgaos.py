@@ -132,7 +132,7 @@ def count_all(cnpjs, start, end, api=None, workers: int = 4, delay: float = 0.3,
     """Count contracts for many CNPJs; with no injected api, one client per worker thread."""
     counts, timed_out = {}, False
     if api is not None or workers <= 1:
-        client = api or Api(delay=delay, deadline=deadline)
+        client = api or Api(delay=delay, deadline=deadline, timeout=90)
         for cnpj in cnpjs:
             try:
                 counts[cnpj] = count_contracts(client, cnpj, start, end, window_days)
@@ -144,7 +144,8 @@ def count_all(cnpjs, start, end, api=None, workers: int = 4, delay: float = 0.3,
 
     def one(cnpj):
         try:
-            return cnpj, count_contracts(Api(delay=delay, deadline=deadline), cnpj, start, end, window_days)
+            client = Api(delay=delay, deadline=deadline, timeout=90)  # PNCP takes 30-60 s per count query
+            return cnpj, count_contracts(client, cnpj, start, end, window_days)
         except OutOfTime:
             return cnpj, None
 
@@ -212,7 +213,7 @@ def parse_args(argv=None):
     p.add_argument("--paralelo", type=int, default=4, help="consultas de contagem simultâneas")
     p.add_argument("--janela-dias", type=int, default=365, help="janela das contagens (cai para 90 se recusada)")
     p.add_argument("--retomar", action="store_true",
-                   help="reaproveita a varredura de compras do relatório em --saida e só completa as contagens nulas")
+                   help="reaproveita a varredura de compras do relatório em --saida e refaz as contagens nulas ou incompletas")
     return p.parse_args(argv)
 
 
@@ -225,8 +226,8 @@ def load_previous(path: Path):
             found[r["cnpj"]] = {"razao_social": r["razao_social"], "compras": Counter(r["compras_por_modalidade"]),
                                 "unidades": {u["codigo"]: {"nome": u["nome"], "compras": u["compras"]}
                                              for u in r["unidades"]}}
-        if r["contratos_desde_2021"] is not None:
-            counts[r["cnpj"]] = (r["contratos_desde_2021"], r["janelas_com_falha"])
+        if r["contratos_desde_2021"] is not None and not r["janelas_com_falha"]:
+            counts[r["cnpj"]] = (r["contratos_desde_2021"], 0)  # incomplete counts are redone
     others = {o["cnpj"]: {k: v for k, v in o.items() if k != "cnpj"} for o in rep["outros_poderes_municipais"]}
     totals = Counter(rep["resumo"]["compras_por_modalidade"])
     return found, others, totals, counts, list(rep["avisos"]), rep["periodo"]

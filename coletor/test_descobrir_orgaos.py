@@ -86,7 +86,7 @@ class DiscoveryTests(unittest.TestCase):
         made = []
 
         class Client(FakeApi):
-            def __init__(self, delay=0.3, deadline=None):
+            def __init__(self, delay=0.3, deadline=None, timeout=30):
                 super().__init__({}, {"1": 1, "2": 2, "3": 3})
                 made.append(self)
         with mock.patch.object(do, "Api", Client):
@@ -126,13 +126,15 @@ class DiscoveryTests(unittest.TestCase):
                 do.main(args, api=FakeApi(p, {"11111111000111": 3, "46395000000139": 9}))
                 rep = json.loads(out.read_text())
                 rep["orgaos"][1]["contratos_desde_2021"] = None  # as if time ran out before this count
+                rep["orgaos"][0]["janelas_com_falha"] = 1  # and this count missed a window
                 out.write_text(json.dumps(rep))
-                api = FakeApi({}, {"46395000000139": 4})
+                api = FakeApi({}, {"46395000000139": 4, "11111111000111": 5})
                 do.main(args + ["--retomar"], api=api)
                 rep = json.loads(out.read_text())
         self.assertFalse(any(u.endswith("/contratacoes/publicacao") for u, _ in api.calls))
         by = {r["cnpj"]: r for r in rep["orgaos"]}
-        self.assertEqual(by["11111111000111"]["contratos_desde_2021"], 3)
+        self.assertEqual(by["11111111000111"]["contratos_desde_2021"], 5)  # redone
+        self.assertEqual(by["11111111000111"]["janelas_com_falha"], 0)
         self.assertEqual(by["46395000000139"]["contratos_desde_2021"], 4)
         self.assertEqual(by["11111111000111"]["compras_no_periodo"], 1)
 
