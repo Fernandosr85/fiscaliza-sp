@@ -378,7 +378,7 @@
           form.elements.m.value = 'objeto'; input.value = q; limit = PAGE; update(true);
         } })))));
 
-    app.replaceChildren(hero, coverageNotice(), watchBox, stats,
+    app.replaceChildren(hero, panoramaStrip(), coverageNotice(), watchBox, stats,
       h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, shareBtn, csvBtn)), expanded, list, more);
 
     function params() {
@@ -697,7 +697,7 @@
 
     app.replaceChildren(h('article', { class: 'doc' },
       h('h1', { tabindex: '-1', text: 'Novidades e alertas' }),
-      h('p', { class: 'sub', text: 'O que foi publicado, alterado ou está para vencer nos contratos da Prefeitura. Atualizado automaticamente duas vezes por dia.' }),
+      h('p', { class: 'sub', text: 'O que foi publicado, alterado ou está para vencer nos contratos da Prefeitura. Atualizado a cada coleta no PNCP.' }),
       h('div', { class: 'fgrid monitor-filters' }, h('label', null, 'Período', periodSel), h('label', null, 'Órgão', orgSel)),
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi' }, h('small', { text: 'Contratos publicados' }), h('strong', { text: novos.length.toLocaleString('pt-BR') }), h('em', { text: brlShort(sum(novos)) + ' contratados' })),
@@ -723,6 +723,195 @@
     app.querySelector('h1').focus({ preventScroll: true });
   }
 
+  // ------------------------------------------------------------------ panel (descriptive overview)
+  const isSub = name => /subprefeitura|prefeitura regional/i.test(name || '') && !/secretaria/i.test(name || '');
+  // A value that cannot be a contract value: above the city's whole annual budget, or the process number
+  // typed into the value field (seen in PNCP: R$ 6 trillion for a lecture whose process is 6025.2025/0017855-2).
+  function implausible(r) {
+    const v = r._v;
+    if (typeof v !== 'number' || v < 1e10) return false;
+    return v >= 1e11 || digits(r.processo).startsWith(String(Math.trunc(v)).slice(0, 10));
+  }
+  const fmtInt = n => n.toLocaleString('pt-BR');
+  const pctOf = (v, total) => total > 0 ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+
+  function panelStats(rows) {
+    const s = { n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
+      pf: { n: 0, v: 0 }, flagged: [], top: [] };
+    const add = (map, key, v, extra) => {
+      const e = map.get(key) || Object.assign({ n: 0, v: 0 }, extra);
+      e.n += 1; e.v += v; map.set(key, e);
+    };
+    for (const r of rows) {
+      if (implausible(r)) { s.flagged.push(r); continue; }
+      const v = typeof r._v === 'number' && r._v > 0 ? r._v : 0;
+      s.n += 1; s.total += v;
+      add(s.orgs, r.orgao_cnpj, v, { name: orgName(r) });
+      add(s.years, (r.assinatura || r.publicacao || '').slice(0, 4) || '?', v);
+      add(s.cats, r.categoria || 'Não informada', v);
+      add(s.kinds, /empenho/i.test(r.tipo || '') ? 'Nota de empenho' : 'Contrato', v);
+      if (r.cnpj && r.cnpj.length === 14) add(s.sups, r.cnpj, v, { name: r.fornecedor || fmtCNPJ(r.cnpj) });
+      else { s.pf.n += 1; s.pf.v += v; }
+      if (v) s.top.push(r);
+    }
+    s.top.sort((a, b) => b._v - a._v);
+    s.top = s.top.slice(0, 10);
+    return s;
+  }
+
+  // One floating tooltip for every chart mark; filled with textContent only.
+  let tipEl = null;
+  function tip(target, lines) {
+    const show = ev => {
+      if (!tipEl) { tipEl = h('div', { class: 'tip', role: 'tooltip' }); document.body.append(tipEl); }
+      tipEl.replaceChildren(h('strong', { text: lines[0] }), ...lines.slice(1).map(t => h('span', { text: t })));
+      tipEl.hidden = false;
+      const box = target.getBoundingClientRect();
+      const x = ev && ev.clientX != null ? ev.clientX : box.left + box.width / 2;
+      const y = ev && ev.clientY != null ? ev.clientY : box.top;
+      const w = tipEl.offsetWidth, hgt = tipEl.offsetHeight;
+      tipEl.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + 'px';
+      tipEl.style.top = Math.max(8, y - hgt - 12) + 'px';
+    };
+    const hide = () => { if (tipEl) tipEl.hidden = true; };
+    target.addEventListener('pointermove', show);
+    target.addEventListener('pointerleave', hide);
+    target.addEventListener('focus', () => show(null));
+    target.addEventListener('blur', hide);
+    return target;
+  }
+
+  // Ranked horizontal bars (one hue): name, bar on a shared baseline, one number at the bar's end.
+  function rankBars(items, opts = {}) {
+    const step = opts.step || 10;
+    const max = Math.max(...items.map(i => i.value), 0) || 1;
+    const box = h('div', { class: 'rank' });
+    let shown = step;
+    const draw = () => {
+      box.replaceChildren(h('ol', { class: 'rank-list' }, items.slice(0, shown).map((it, i) => {
+        const fill = h('i', { class: 'rank-fill' });
+        fill.style.width = Math.max(0.4, 100 * it.value / max).toFixed(2) + '%';
+        const name = it.href ? h('a', { href: it.href, text: it.label }) : h('span', { text: it.label });
+        return tip(h('li', { class: 'rank-row', tabindex: '0', 'aria-label': `${i + 1}. ${it.label}: ${it.text}${it.note ? '; ' + it.note : ''}` },
+          h('span', { class: 'rank-pos', text: String(i + 1) }),
+          h('span', { class: 'rank-name' }, name, it.sub ? h('small', { text: it.sub }) : null),
+          h('span', { class: 'rank-track' }, fill),
+          h('b', { class: 'rank-val', text: it.text })), [it.text, it.label, ...(it.tipLines || [])]);
+      })));
+      if (shown < items.length) box.append(h('button', { class: 'btn small', type: 'button', text: `Ver todos (${items.length})`, onclick: () => { shown = items.length; draw(); } }));
+      else if (items.length > step) box.append(h('button', { class: 'btn small', type: 'button', text: 'Mostrar menos', onclick: () => { shown = step; draw(); } }));
+    };
+    if (!items.length) box.append(h('p', { class: 'meta', text: opts.empty || 'Nada a mostrar com estes filtros.' }));
+    else draw();
+    return box;
+  }
+
+  // Columns for a short time series: value on the cap, year under the column.
+  function yearColumns(entries) {
+    const max = Math.max(...entries.map(e => e.v), 0) || 1;
+    return h('div', { class: 'cols', role: 'list' }, entries.map(e => {
+      const bar = h('i', { class: 'col-fill' });
+      bar.style.height = Math.max(0.5, 100 * e.v / max).toFixed(2) + '%';
+      return tip(h('div', { class: 'col', role: 'listitem', tabindex: '0', 'aria-label': `${e.year}: ${brl(e.v)} em ${fmtInt(e.n)} contratos` },
+        h('b', { class: 'col-val', text: brlShort(e.v) }),
+        h('span', { class: 'col-track' }, bar),
+        h('span', { class: 'col-label', text: e.year })), [brl(e.v), `${e.year} · ${fmtInt(e.n)} contratos`]);
+    }));
+  }
+
+  function panelView() {
+    document.title = 'Painel · Fiscaliza SP';
+    const u = new URLSearchParams(location.hash.split('?')[1] || '');
+    const years = [...new Set(DB.registros.map(r => (r.assinatura || r.publicacao || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+    const year = years.includes(u.get('a')) ? u.get('a') : '';
+    const counts = {};
+    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    const org = counts[u.get('o')] ? u.get('o') : '';
+    const rows = DB.registros.filter(r => (!year || (r.assinatura || r.publicacao || '').startsWith(year)) && (!org || r.orgao_cnpj === org));
+    const s = panelStats(rows);
+
+    const option = (v, t, cur) => { const o = h('option', { value: v, text: t }); if (v === cur) o.selected = true; return o; };
+    const yearSel = h('select', { 'aria-label': 'Ano de assinatura' }, [option('', 'Todos os anos', year), ...years.map(y => option(y, y, year))]);
+    const orgSel = h('select', { 'aria-label': 'Órgão' }, [option('', 'Todos os órgãos', org),
+      ...Object.keys(counts).map(c => [c, DB.orgaos?.[c] || c]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([c, n]) => option(c, n, org))]);
+    const go = () => {
+      const q = new URLSearchParams();
+      if (yearSel.value) q.set('a', yearSel.value);
+      if (orgSel.value) q.set('o', orgSel.value);
+      location.hash = '#/painel' + (q.toString() ? '?' + q : '');
+    };
+    yearSel.addEventListener('change', go); orgSel.addEventListener('change', go);
+
+    const section = (title, intro, ...body) => h('section', { class: 'section' }, h('h2', { text: title }), intro ? h('p', { class: 'meta', text: intro }) : null, ...body);
+    const orgItems = [...s.orgs.entries()].sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
+      label: e.name, value: e.v, text: brlShort(e.v), href: '#/busca?m=local&q=' + c,
+      tipLines: [`${fmtInt(e.n)} contratos · ${pctOf(e.v, s.total)} do total`] }));
+    const subItems = [...s.orgs.entries()].filter(([, e]) => isSub(e.name)).sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
+      label: e.name.replace(/^Subprefeitura\s+/i, ''), value: e.v, text: brlShort(e.v), href: '#/busca?m=local&q=' + c,
+      tipLines: [`${fmtInt(e.n)} contratos`] }));
+    const supEntries = [...s.sups.entries()];
+    const supItems = by => supEntries.slice().sort((a, b) => by === 'n' ? b[1].n - a[1].n || b[1].v - a[1].v : b[1].v - a[1].v)
+      .map(([c, e]) => ({ label: e.name, sub: 'CNPJ ' + fmtCNPJ(c), value: by === 'n' ? e.n : e.v,
+        text: by === 'n' ? `${fmtInt(e.n)} contrato${e.n > 1 ? 's' : ''}` : brlShort(e.v), href: '#/busca?m=fornecedor&q=' + c,
+        tipLines: [by === 'n' ? `${brl(e.v)} contratados` : `${fmtInt(e.n)} contrato${e.n > 1 ? 's' : ''}`, `${pctOf(e.v, s.total)} do valor total`] }));
+    const supBox = h('div');
+    const toggle = h('div', { class: 'seg-toggle', role: 'group', 'aria-label': 'Ordenar empresas' });
+    const setSup = by => {
+      toggle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.by === by)));
+      supBox.replaceChildren(rankBars(supItems(by), { empty: 'Nenhuma empresa com estes filtros.' }));
+    };
+    [['v', 'Por valor contratado'], ['n', 'Por número de contratos']].forEach(([by, t]) => {
+      const b = h('button', { type: 'button', class: 'btn small', text: t, 'aria-pressed': 'false', onclick: () => setSup(by) });
+      b.dataset.by = by;
+      toggle.append(b);
+    });
+    setSup('v');
+    const catItems = [...s.cats.entries()].sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
+      label: c, value: e.v, text: brlShort(e.v),
+      tipLines: [`${fmtInt(e.n)} contratos · média ${brlShort(e.v / e.n)}`, `${pctOf(e.v, s.total)} do total`] }));
+    const yearEntries = [...s.years.entries()].filter(([y]) => /^\d{4}$/.test(y)).sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([y, e]) => ({ year: y, ...e }));
+    const kinds = Object.fromEntries(s.kinds);
+    const tile = (label, value, note) => h('div', { class: 'kpi' }, h('small', { text: label }), h('strong', { text: value }), note ? h('em', { text: note }) : null);
+
+    app.replaceChildren(h('article', { class: 'doc panel' },
+      h('h1', { tabindex: '-1', text: 'Painel dos contratos' }),
+      h('p', { class: 'sub', text: 'Quanto a Prefeitura contratou, por meio de quais órgãos e com quais empresas, segundo o que foi publicado no PNCP. São valores contratados, não valores pagos.' }),
+      h('div', { class: 'fgrid monitor-filters' }, h('label', null, 'Ano de assinatura', yearSel), h('label', null, 'Órgão', orgSel)),
+      h('div', { class: 'kpis' },
+        tile('Valor contratado', brlShort(s.total), 'valor global atualizado pelos aditivos coletados'),
+        tile('Contratos', fmtInt(s.n), `${fmtInt(kinds['Contrato']?.n || 0)} contratos e ${fmtInt(kinds['Nota de empenho']?.n || 0)} notas de empenho`),
+        tile('Órgãos com contratos', fmtInt(s.orgs.size), `de ${fmtInt(Object.keys(DB.orgaos || {}).length)} órgãos monitorados`),
+        tile('Empresas contratadas', fmtInt(s.sups.size), 'CNPJs distintos')),
+      yearEntries.length > 1 && !year ? section('Valor contratado por ano de assinatura',
+        yearEntries[yearEntries.length - 1].year === todaySP.slice(0, 4) ? `${todaySP.slice(0, 4)} ainda está em andamento.` : null, yearColumns(yearEntries)) : null,
+      !org ? section('Órgãos que mais contrataram', 'Soma do valor contratado por órgão. Toque em um órgão para ver os contratos dele.', rankBars(orgItems)) : null,
+      !org && subItems.length ? section('Subprefeituras', `Valor contratado no CNPJ de cada subprefeitura (${subItems.length} com contratos na base). Contratos da Secretaria das Subprefeituras aparecem no órgão dela.`, rankBars(subItems, { step: 32 })) : null,
+      section('Empresas que mais contrataram com a Prefeitura', 'Somente empresas (CNPJ). Uma empresa com muitos contratos ou valores altos não indica irregularidade: grandes serviços contínuos, como limpeza, saúde e tecnologia, concentram valor.', toggle, supBox),
+      section('Valor por categoria do objeto', 'Categoria declarada pelo órgão no PNCP. Passe o mouse ou toque para ver a quantidade e o valor médio.', rankBars(catItems)),
+      section('Maiores contratos', 'Os 10 maiores valores contratados com estes filtros. Confira sempre o documento oficial: valores digitados errado no PNCP acontecem.',
+        s.top.length ? h('ul', { class: 'list' }, s.top.map(r => miniRow(r, brlShort(r._v), `assinado em ${dateBR(r.assinatura)}`))) : h('p', { class: 'meta', text: 'Nenhum contrato com estes filtros.' })),
+      h('div', { class: 'panel-notes' },
+        s.pf.n ? h('p', null, h('b', { text: 'Pessoas físicas: ' }), `${fmtInt(s.pf.n)} contratos, somando ${brlShort(s.pf.v)}, foram firmados com pessoas físicas. Eles entram nos totais, mas nome e CPF não são publicados neste site, por respeito à LGPD.`) : null,
+        s.flagged.length ? h('p', null, h('b', { text: 'Fora das somas: ' }), `${s.flagged.length === 1 ? '1 contrato tem' : fmtInt(s.flagged.length) + ' contratos têm'} valor impossível no PNCP (por exemplo, o número do processo digitado no campo de valor). `,
+          ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,
+        h('p', null, h('b', { text: 'Como ler: ' }), 'este painel é descritivo e não aponta irregularidades. Mostra o valor contratado registrado no PNCP, que pode mudar com aditivos, rescisões ou correções do órgão. Contratos não publicados no PNCP não aparecem. Os valores efetivamente pagos (SOF) entram quando a validação terminar. ', h('a', { href: '#/sobre', text: 'Saiba mais sobre a cobertura' }), '.'))));
+    app.querySelector('h1').focus({ preventScroll: true });
+  }
+
+  // Compact overview for the home page.
+  function panoramaStrip() {
+    const s = panelStats(DB.registros);
+    const subs = [...s.orgs.values()].filter(e => isSub(e.name)).length;
+    const item = (value, label) => h('div', null, h('strong', { text: value }), h('span', { text: label }));
+    return h('section', { class: 'panorama', 'aria-label': 'Panorama da base' },
+      item(brlShort(s.total), 'em contratos publicados'),
+      item(fmtInt(s.n), 'contratos e notas de empenho'),
+      item(fmtInt(s.orgs.size), subs ? `órgãos, ${subs} subprefeituras` : 'órgãos'),
+      item(fmtInt(s.sups.size), 'empresas contratadas'),
+      h('a', { class: 'btn', href: '#/painel', text: 'Ver o painel completo' }));
+  }
+
   // ------------------------------------------------------------------ about & data pages
   function aboutView() {
     document.title = 'Sobre · Fiscaliza SP';
@@ -737,8 +926,8 @@
           ['Baseado em documentos', 'Mostra apenas o que foi publicado oficialmente. Não faz acusações nem inferências automáticas.']]
           .map(([a, b]) => h('div', null, h('b', { text: a }), b))),
       h('h2', { text: 'De onde vêm os dados' }),
-      h('p', null, 'Contratos, aditivos e documentos vêm do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor automático consulta a API oficial todos os dias, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
-      h('p', { text: 'Diferentes secretarias e fundos municipais têm CNPJs próprios. Por isso, o coletor também procura diariamente novos órgãos do Executivo municipal de São Paulo nas publicações nacionais e os inclui automaticamente.' }),
+      h('p', null, 'Contratos, aditivos e documentos vêm do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor consulta a API oficial, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
+      h('p', { text: 'Secretarias, subprefeituras, fundos, autarquias e fundações municipais têm CNPJs próprios. A lista de órgãos acompanhados reúne todos os CNPJs do Executivo municipal encontrados no PNCP; as empresas municipais ficam de fora até se saber onde publicam os contratos.' }),
       h('h2', { text: 'Como ler as informações' }),
       h('ul', null,
         li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato. Empenhos, liquidações e pagamentos vêm do Sistema de Orçamento e Finanças (SOF) da Prefeitura. Quando o contrato não é localizado ou a correspondência não é inequívoca, o site informa isso em vez de estimar.'),
@@ -750,7 +939,7 @@
       h('h2', { text: 'Etapas do projeto' }),
       h('ol', { class: 'roadmap' },
         h('li', { class: 'now' }, h('b', { text: 'Buscador. ' }), 'Pesquisa pública de contratos, empresas e finalidades. (Em funcionamento.)'),
-        h('li', { class: 'now' }, h('b', { text: 'Monitor. ' }), 'Novos contratos, aditamentos, contratos a vencer e maiores aumentos de valor por termo aditivo, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), '. (Em funcionamento.)'),
+        h('li', { class: 'now' }, h('b', { text: 'Monitor e painel. ' }), 'Novos contratos, aditamentos, contratos a vencer e maiores aumentos de valor por termo aditivo, na página ', h('a', { href: '#/novidades', text: 'Novidades' }), ', e um retrato da base no ', h('a', { href: '#/painel', text: 'Painel' }), '. (Em funcionamento.)'),
         li(h('b', { text: 'Investigação. ' }), 'Cruzamento de contratos, pagamentos, obras, garantias e serviços recorrentes no mesmo local. (Em validação: o cruzamento de cada contrato com empenhos, liquidações e pagamentos do SOF. Nenhum indicador investigativo será publicado antes que a validação de privacidade e de identidade contratual seja concluída.)'),
         li(h('b', { text: 'Inteligência artificial. ' }), 'Assistente que responde perguntas citando apenas documentos oficiais, sempre separando fato publicado de inferência.')),
       h('h2', { text: 'Como receber alertas' }),
@@ -799,7 +988,8 @@
       try { id = decodeURIComponent(id); } catch { /* keep raw */ }
       contractView(id, lastRoute === 'search');
       window.scrollTo(0, 0);
-    } else if (path === '#/novidades') { nav('novidades'); monitorView(); window.scrollTo(0, 0); }
+    } else if (path === '#/painel') { nav('painel'); panelView(); window.scrollTo(0, 0); }
+    else if (path === '#/novidades') { nav('novidades'); monitorView(); window.scrollTo(0, 0); }
     else if (path === '#/sobre') { nav('sobre'); aboutView(); window.scrollTo(0, 0); }
     else if (path === '#/dados') { nav('dados'); dataView(); window.scrollTo(0, 0); }
     else {
@@ -807,7 +997,7 @@
       document.title = 'Fiscaliza SP · Contratos da Prefeitura de São Paulo';
       searchView();
     }
-    lastRoute = path.startsWith('#/contrato') ? 'contract' : path === '#/sobre' ? 'about' : path === '#/dados' ? 'data' : path === '#/novidades' ? 'monitor' : 'search';
+    lastRoute = path.startsWith('#/contrato') ? 'contract' : path === '#/sobre' ? 'about' : path === '#/dados' ? 'data' : path === '#/novidades' ? 'monitor' : path === '#/painel' ? 'panel' : 'search';
   }
 
   async function boot() {

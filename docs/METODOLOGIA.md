@@ -1,0 +1,50 @@
+# Metodologia
+
+Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de validação, correções e incidentes fica em [`VALIDACAO.md`](../VALIDACAO.md).
+
+## Fonte e coleta
+
+- **Fonte:** [Portal Nacional de Contratações Públicas](https://pncp.gov.br), API pública de consultas, sem chave.
+- **Órgãos:** os CNPJs em [`coletor/orgaos.json`](../coletor/orgaos.json). Secretarias, fundos, subprefeituras, autarquias e fundações têm CNPJs próprios. A lista foi completada em 04/12/2026 a partir de um levantamento das compras publicadas no PNCP por órgãos do Executivo municipal (esfera municipal, poder Executivo, município IBGE 3550308), registrado em [`diagnostico/orgaos_descoberta.json`](../diagnostico/orgaos_descoberta.json). O coletor também pode descobrir órgãos novos nas publicações nacionais recentes.
+- **Atualização incremental:** cada coleta reconsulta as publicações recentes (45 dias por padrão), mescla com a base pelo identificador PNCP e busca aditivos, documentos e a modalidade da licitação dos contratos novos ou alterados. Órgãos sem contratos na base recebem a carga completa desde 2021.
+- **Resistência a instabilidade:** cada execução para no limite de tempo, salva o que coletou e registra as janelas de publicação pendentes, que são repetidas na execução seguinte. Janelas que falham são divididas ao meio antes de desistir.
+
+## Painel
+
+- **Valor contratado:** valor global do contrato no PNCP, atualizado pelo último termo aditivo coletado. Não é valor pago.
+- **Ano:** ano de assinatura (ou de publicação, quando a assinatura falta).
+- **Órgãos e subprefeituras:** soma por CNPJ do órgão contratante. O ranking de subprefeituras considera o CNPJ de cada subprefeitura; contratos da Secretaria das Subprefeituras aparecem no órgão dela. É uma visão por contratante, não pelo local onde o serviço é prestado.
+- **Empresas:** soma por CNPJ do fornecedor. Pessoas físicas entram nos totais sem identificação.
+- **Valores impossíveis:** valores acima de R$ 100 bilhões, ou acima de R$ 10 bilhões cujos dígitos repetem o número do processo, são tratados como erro de digitação no PNCP: ficam fora das somas e aparecem listados à parte, com link.
+- O painel é descritivo. Nenhum ranking indica irregularidade.
+
+## Cruzamento com o SOF (pagamentos)
+
+Cada contrato com número de processo e CNPJ é procurado na [API-SOF v4](https://apilib.prefeitura.sp.gov.br/store/) (`GET /contratos`) pela chave **ano do contrato + número do processo só com dígitos + CNPJ da empresa**. Essa chave encontra **candidatos**, não uma identidade garantida: um mesmo processo pode gerar vários contratos com a mesma empresa (lotes, recadastramentos). A identidade é decidida pelo **número do contrato**, lido por inteiro (sequencial e ano, em qualquer ordem); o valor só serve como evidência adicional e **nunca supera um número contraditório**. Registros com empenho totalmente anulado são descartados antes da comparação, e valores de registros diferentes **nunca são somados**.
+
+| Situação (`sof.status`) | Regra | Registro escolhido? |
+| --- | --- | --- |
+| `forte` | exatamente um candidato com o mesmo número de contrato, órgão compatível e mesmo valor principal (tolerância de 0,5% ou R$ 1) | sim |
+| `forte_ressalva` | exatamente um candidato com o mesmo número e órgão compatível, mas valor principal diferente | sim |
+| `provavel` | o SOF não traz número para comparar; um único candidato com mesmo valor e órgão compatível | sim |
+| `ambiguo` | mais de um candidato atende à regra | não |
+| `conflito` | o número do contrato no SOF contradiz o do PNCP (mesmo que o valor coincida) | não |
+| `inconclusivo` | sem número nem valor que confirmem a correspondência | não |
+| `nao_encontrado` | nenhum registro para a chave | não |
+| `empenho` | o registro do PNCP é uma nota de empenho (número como `2024NE085952`), não um contrato; nenhum valor do SOF é atribuído | não |
+
+**Classificar não é exibir.** Os valores (empenhado, liquidado, pago) só são publicados, no site e nos dados abertos, para as situações listadas em [`coletor/politica_sof.json`](../coletor/politica_sof.json). A lista começa **vazia**: uma situação só entra nela depois de aprovada na conferência manual por amostragem descrita em [`VALIDACAO.md`](../VALIDACAO.md). Para as demais, o site mostra "Em validação", "Não atribuído" ou "Não localizado", e os dados abertos trazem só a situação e as relações de cada candidato (número, órgão, valor: igual ou diferente), sem valores.
+
+Contratos com registro escolhido são reconsultados semanalmente enquanto estão em andamento; os demais casos, a cada 30 dias. Fornecedores pessoas físicas não são consultados. O `meta.json` publica a contagem por situação e as classes exibidas.
+
+## Limitações (leia antes de divulgar conclusões)
+
+- **Valor contratado não é valor pago.** O valor pago vem do SOF, não do PNCP, e só é exibido para tipos de correspondência aprovados na validação (ver Pagamentos). Contratos ainda não cruzados aparecem como "Em consulta"; os demais, como "Em validação", "Não atribuído" ou "Não localizado", sem estimativa.
+- **Ausência não é prova.** Contratos não publicados no PNCP, anteriores à obrigação de publicação ou de órgãos não monitorados não aparecem.
+- **Aumento de valor** só é calculado a partir de termos aditivos publicados, comparando com o valor global original. O campo "valor inicial" do PNCP não é usado para medir aumentos, porque em muitos registros municipais ele não equivale ao valor global. A lista de maiores aumentos é descritiva: aumentos podem vir de prorrogação, reajuste, reequilíbrio ou acréscimo, e o site não faz enquadramento jurídico (por exemplo, no limite do art. 125 da Lei 14.133).
+- **Contratos antigos:** a coleta incremental olha as publicações recentes; por isso, contratos vigentes têm registro, termos e documentos relidos a cada 30 dias.
+- **Vigência** é calculada pelas datas publicadas (incluindo prorrogações por termo aditivo). Rescisões e suspensões só aparecem se publicadas.
+- **Busca por local** usa o texto do contrato e o nome do órgão/unidade. Não há geolocalização.
+- **Busca por finalidade** usa um vocabulário público de termos relacionados (em `assets/app.js`, `GROUPS`). Não interpreta a justificativa jurídica.
+- **Privacidade:** fornecedores pessoas físicas nunca têm nome ou CPF republicados. Textos livres do PNCP são exibidos como publicados pelo órgão.
+- A página do contrato tenta consultar aditivos e documentos diretamente no PNCP quando eles ainda não foram coletados. Se o navegador bloquear a consulta, aparece o link para a página oficial.
