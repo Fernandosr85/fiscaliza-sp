@@ -15,6 +15,11 @@ Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de valida�
 - **Ano:** o filtro de ano pode se referir à publicação no PNCP ou à assinatura do contrato. Os links do painel abrem a busca com o mesmo ano (por assinatura) e o mesmo órgão.
 - **Somas:** a soma dos resultados segue as mesmas regras do painel (abaixo).
 
+## Cobertura
+
+- Cada coleta registra em [`data/meta.json`](../data/meta.json) as janelas de publicação que o PNCP não respondeu (`janelas_pendentes`). O site junta essas janelas por órgão e mostra a situação de cada um no painel ("Cobertura da base"): **completa**, **coleta incompleta** (há períodos não consultados), **ainda não coletado** (nada foi carregado) ou **nenhum contrato no PNCP** (a consulta foi feita e não encontrou contratos).
+- Enquanto houver órgão com períodos pendentes, a página inicial avisa que a carga está em andamento, e a busca ou o painel filtrados por um desses órgãos dizem quais períodos faltam. A falta de contratos nesses períodos não significa que eles não existam.
+
 ## Painel
 
 - **Valor contratado:** valor global do contrato no PNCP, atualizado pelo último termo aditivo coletado. Não é valor pago.
@@ -23,6 +28,7 @@ Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de valida�
 - **Empresas:** soma por CNPJ do fornecedor. Pessoas físicas entram nos totais sem identificação.
 - **Valores impossíveis:** valores acima de R$ 100 bilhões, ou acima de R$ 10 bilhões cujos dígitos repetem o número do processo, são tratados como erro de digitação no PNCP: ficam fora de todas as somas do site (painel e busca), aparecem listados à parte e a página do contrato exibe um aviso.
 - **Notas de empenho de contratos:** uma nota de empenho com o mesmo processo e o mesmo fornecedor de um contrato da base costuma ser o empenho desse contrato. Ela é contada, mas o valor não é somado de novo. Em dezembro de 2026 eram 7 notas nessa situação.
+- **Painel de uma pesquisa:** o botão "Analisar no painel" da busca abre o painel só com os contratos daquela pesquisa (mesmas palavras, situação, órgão e ano), com as mesmas regras de soma.
 - O painel é descritivo. Nenhum ranking indica irregularidade.
 
 ## Cruzamento com o SOF (pagamentos)

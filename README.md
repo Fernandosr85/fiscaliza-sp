@@ -15,7 +15,7 @@ O Fiscaliza SP reúne os contratos e as notas de empenho que os órgãos do Exec
 | | |
 | --- | --- |
 | **Busca** | Por número do contrato ou processo, CNPJ ou nome da empresa, objeto ou finalidade (com termos relacionados) e órgão ou subprefeitura. Filtros por vigência, órgão e ano; ordenação por valor, data e vencimento. |
-| **Painel** | Retrato da base: valor contratado por ano, órgãos e subprefeituras que mais contrataram, empresas com mais valor ou mais contratos, valor por categoria e os maiores contratos. Filtros por ano e por órgão. |
+| **Painel** | Retrato da base ou de qualquer pesquisa ("Analisar no painel"): valor contratado por ano, órgãos e subprefeituras que mais contrataram, empresas com mais valor ou mais contratos, valor por categoria e os maiores contratos. Mostra também a cobertura: quais órgãos e períodos já foram consultados no PNCP. |
 | **Página do contrato** | Valor inicial e atualizado, termos aditivos, documentos oficiais, licitação de origem e link permanente para compartilhar. |
 | **Novidades e alertas** | Contratos publicados, termos aditivos, contratos a vencer e maiores aumentos de valor por termo. RSS geral, de aditivos e por órgão. |
 | **Dados abertos** | Base completa em JSON e CSV, feeds RSS e resumo de cada coleta. |

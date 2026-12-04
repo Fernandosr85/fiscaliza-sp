@@ -354,12 +354,70 @@
       h('div', { class: 'row-links' }, h('a', { href: contractHash(r.id), text: 'Ver contrato completo' }), ext(r.url, 'Fonte oficial (PNCP) ↗')));
   }
 
+  // ------------------------------------------------------------------ coverage of the collection
+  // Pending publication windows per body (from meta.json), merged into continuous periods.
+  function coverage(meta) {
+    const by = {};
+    for (const w of (meta && meta.janelas_pendentes) || []) {
+      if (w && w.cnpj && w.inicio && w.fim) (by[w.cnpj] = by[w.cnpj] || []).push([w.inicio, w.fim]);
+    }
+    const next = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+    for (const c of Object.keys(by)) {
+      const spans = by[c].sort((a, b) => a[0].localeCompare(b[0]));
+      const merged = [];
+      for (const [a, b] of spans) {
+        const last = merged[merged.length - 1];
+        if (last && a <= next(last[1])) { if (b > last[1]) last[1] = b; } else merged.push([a, b]);
+      }
+      by[c] = merged;
+    }
+    return { pending: by, known: !!meta };
+  }
+  const monthBR = d => { const [y, m] = d.split('-'); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+m - 1] + '/' + y; };
+  function pendingText(spans) {
+    const parts = spans.slice(0, 3).map(([a, b]) => monthBR(a) === monthBR(b) ? monthBR(a) : `${monthBR(a)} a ${monthBR(b)}`);
+    return parts.join(', ') + (spans.length > 3 ? ` e mais ${spans.length - 3} período${spans.length > 4 ? 's' : ''}` : '');
+  }
+  // 'completa' | 'incompleta' (some periods not consulted) | 'nao_coletado' (nothing collected yet) | 'sem_contratos'
+  function orgStatus(cnpj, n) {
+    const spans = DB.cobertura?.pending?.[cnpj];
+    if (spans && spans.length) return { st: n ? 'incompleta' : 'nao_coletado', spans };
+    return { st: n ? 'completa' : 'sem_contratos', spans: [] };
+  }
+  const STATUS_LABEL = { completa: 'completa', incompleta: 'coleta incompleta', nao_coletado: 'ainda não coletado', sem_contratos: 'nenhum contrato no PNCP' };
+  function orgCounts() {
+    const counts = {};
+    for (const c of Object.keys(DB.orgaos || {})) counts[c] = 0;
+    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    return counts;
+  }
+  function incompleteOrgs() {
+    const counts = orgCounts();
+    return Object.keys(counts).filter(c => ['incompleta', 'nao_coletado'].includes(orgStatus(c, counts[c]).st));
+  }
+  // Notice for a single body whose collection is not complete.
+  function orgCoverageNotice(cnpj) {
+    if (!cnpj) return null;
+    const n = DB.registros.filter(r => r.orgao_cnpj === cnpj).length;
+    const { st, spans } = orgStatus(cnpj, n);
+    if (st !== 'incompleta' && st !== 'nao_coletado') return null;
+    return h('div', { class: 'notice', role: 'note' }, h('b', { text: st === 'nao_coletado' ? 'Órgão ainda não coletado. ' : 'Coleta incompleta. ' }),
+      `Períodos ainda não consultados no PNCP para ${DB.orgaos?.[cnpj] || cnpj}: ${pendingText(spans)}. `,
+      'A falta de contratos nesses períodos não significa que eles não existam. ', h('a', { href: '#/painel?ver=cobertura', text: 'Ver a cobertura de todos os órgãos' }), '.');
+  }
+
   function coverageNotice() {
     if (DB.modo === 'amostra') {
       return h('div', { class: 'notice' }, h('b', { text: 'Base inicial de demonstração. ' }),
         `${DB.total} contratos reais do PNCP, consultados em ${dateBR(DB.periodo?.fim)}. A coleta automática diária substitui esta amostra pela base completa dos órgãos municipais monitorados.`);
     }
     const when = DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
+    const missing = incompleteOrgs();
+    if (missing.length) {
+      return h('div', { class: 'notice' }, h('b', { text: 'Carga em andamento. ' }),
+        `A base tem ${DB.total.toLocaleString('pt-BR')} contratos (atualizada em ${when}), mas ${missing.length} dos ${Object.keys(DB.orgaos || {}).length} órgãos ainda têm períodos não consultados no PNCP. Para esses órgãos, a falta de um contrato não significa que ele não exista. `,
+        h('a', { href: '#/painel?ver=cobertura', text: 'Ver quais órgãos e períodos' }), '.');
+    }
     const outage = (DB.avisos || []).some(a => /PNCP/.test(a));
     if (outage) {
       return h('div', { class: 'notice' }, h('b', { text: 'Atualização incompleta. ' }),
@@ -370,6 +428,17 @@
       'Contratos que a Prefeitura não publicou no PNCP não aparecem aqui. ', h('a', { href: '#/sobre', text: 'Entenda a cobertura' }));
   }
 
+  // The panel reads the same parameters as the search; its year defaults to the signature date, so the
+  // kind of date always travels explicitly (d=pub or d=ass).
+  function panelHash(p) {
+    const q = new URLSearchParams();
+    if (p.q) q.set('q', p.q);
+    if (p.m && p.m !== 'all') q.set('m', p.m);
+    if (p.v) q.set('v', p.v);
+    if (p.o) q.set('o', p.o);
+    if (p.a) { q.set('a', p.a); q.set('d', p.d === 'ass' ? 'ass' : 'pub'); }
+    return '#/painel' + (q.toString() ? '?' + q : '');
+  }
   function readParams() {
     const qs = location.hash.split('?')[1] || '';
     const u = new URLSearchParams(qs);
@@ -396,7 +465,11 @@
       h('select', { name }, options.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === value) o.selected = true; return o; })));
     const counts = {};
     for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
-    const orgOpts = [['', 'Todos os órgãos'], ...Object.keys(counts).map(c => [c, `${(DB.orgaos?.[c] || c)} (${counts[c]})`]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
+    const allCounts = orgCounts();
+    const orgOpts = [['', 'Todos os órgãos'], ...Object.keys(allCounts).map(c => {
+      const st = orgStatus(c, allCounts[c]).st;
+      return [c, `${(DB.orgaos?.[c] || c)} (${allCounts[c]}${st === 'incompleta' || st === 'nao_coletado' ? ', ' + STATUS_LABEL[st] : ''})`];
+    }).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
     const years = [...new Set(DB.registros.flatMap(r => [yearOf(r, ''), yearOf(r, 'ass')]).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
     const filters = h('details', { class: 'filters', open: !!(p.v || p.o || p.a || p.s) },
       h('summary', { text: 'Filtros e ordenação' }),
@@ -418,6 +491,7 @@
     const heading = h('h2', { text: 'Contratos' });
     const csvBtn = h('button', { class: 'btn small', type: 'button', text: 'Baixar resultados (CSV)' });
     const shareBtn = h('button', { class: 'btn small', type: 'button', text: 'Copiar link desta pesquisa' });
+    const panelBtn = h('a', { class: 'btn small', href: '#/painel', text: 'Analisar no painel' });
     const watchBox = h('div');
 
     const hero = h('section', { class: 'hero' },
@@ -430,7 +504,7 @@
         } })))));
 
     app.replaceChildren(hero, panoramaStrip(), coverageNotice(), watchBox, stats,
-      h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, shareBtn, csvBtn)), droppedBox, expanded, list, more);
+      h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, panelBtn, shareBtn, csvBtn)), droppedBox, expanded, list, more);
 
     function params() {
       const f = form.elements;
@@ -482,6 +556,9 @@
       heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
       expanded.replaceChildren();
       droppedBox.replaceChildren();
+      panelBtn.href = panelHash(p);
+      const orgNote = orgCoverageNotice(p.o);
+      if (orgNote) droppedBox.append(orgNote);
       if (P.dropped && items.length) {
         droppedBox.append(h('div', { class: 'notice', role: 'note' }, 'Nenhum contrato traz também ', h('b', { text: '“' + P.dropped.join(' ') + '”' }),
           '. Mostramos os contratos do assunto pesquisado sem essa palavra. A base não tem localização: bairros e regiões só aparecem quando estão escritos no contrato.'));
@@ -796,8 +873,8 @@
   const fmtInt = n => n.toLocaleString('pt-BR');
   const pctOf = (v, total) => total > 0 ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
 
-  function panelStats(rows) {
-    const s = { n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
+  function panelStats(rows, kind = 'ass') {
+    const s = { kind, n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
       pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0 };
     const add = (map, key, v, extra) => {
       const e = map.get(key) || Object.assign({ n: 0, v: 0 }, extra);
@@ -809,7 +886,7 @@
       const v = summable(r);
       s.n += 1; s.total += v;
       add(s.orgs, r.orgao_cnpj, v, { name: orgName(r) });
-      add(s.years, yearOf(r, 'ass') || '?', v);
+      add(s.years, yearOf(r, s.kind) || '?', v);
       add(s.cats, r.categoria || 'Não informada', v);
       add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', v);
       if (r.cnpj && r.cnpj.length === 14) add(s.sups, r.cnpj, v, { name: r.fornecedor || fmtCNPJ(r.cnpj) });
@@ -882,34 +959,55 @@
   }
 
   function panelView() {
-    document.title = 'Painel · Fiscaliza SP';
     const u = new URLSearchParams(location.hash.split('?')[1] || '');
-    const years = [...new Set(DB.registros.map(r => yearOf(r, 'ass')).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+    // Same parameters as the search (q, m, v, o, a), so any search can be analysed here; the year refers to
+    // the signature date unless d=pub says publication.
+    const kind = u.get('d') === 'pub' ? '' : 'ass';
+    const years = [...new Set(DB.registros.flatMap(r => [yearOf(r, ''), yearOf(r, 'ass')]).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
     const year = years.includes(u.get('a')) ? u.get('a') : '';
-    const counts = {};
-    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
-    const org = counts[u.get('o')] ? u.get('o') : '';
-    const rows = DB.registros.filter(r => (!year || yearOf(r, 'ass') === year) && (!org || r.orgao_cnpj === org));
-    // Links to the search keep the panel's filters (same year, counted by signature date, and same body).
+    const counts = orgCounts();
+    const org = u.get('o') in counts ? u.get('o') : '';
+    const sp = { q: u.get('q') || '', m: FIELDS[u.get('m')] ? u.get('m') : 'all', v: u.get('v') || '', o: org, a: year, d: kind, s: '' };
+    const topic = !!(sp.q || sp.v);
+    const found = runSearch(sp);
+    const rows = found.items.map(x => x.r);
+    document.title = (topic ? `Painel: ${shorten(sp.q || 'pesquisa', 40)}` : 'Painel') + ' · Fiscaliza SP';
+    // Links to the search keep the panel's filters (same topic, year and body).
     const keep = (extra = {}) => {
-      const q = new URLSearchParams(extra);
-      if (year) { q.set('a', year); q.set('d', 'ass'); }
+      const q = new URLSearchParams();
+      if (sp.q && !('q' in extra)) q.set('q', sp.q);
+      if (sp.m !== 'all' && !('m' in extra)) q.set('m', sp.m);
+      if (sp.v) q.set('v', sp.v);
+      for (const [k, v] of Object.entries(extra)) q.set(k, v);
+      if (year) { q.set('a', year); if (kind === 'ass') q.set('d', 'ass'); }
       if (org && !q.has('o')) q.set('o', org);
       return '#/busca?' + q;
     };
-    const s = panelStats(rows);
+    const s = panelStats(rows, kind);
 
     const option = (v, t, cur) => { const o = h('option', { value: v, text: t }); if (v === cur) o.selected = true; return o; };
-    const yearSel = h('select', { 'aria-label': 'Ano de assinatura' }, [option('', 'Todos os anos', year), ...years.map(y => option(y, y, year))]);
+    const yearSel = h('select', { 'aria-label': 'Ano' }, [option('', 'Todos os anos', year), ...years.map(y => option(y, y, year))]);
+    const kindSel = h('select', { 'aria-label': 'O ano se refere à' }, [option('ass', 'assinatura do contrato', kind || 'pub'), option('pub', 'publicação no PNCP', kind || 'pub')]);
     const orgSel = h('select', { 'aria-label': 'Órgão' }, [option('', 'Todos os órgãos', org),
-      ...Object.keys(counts).map(c => [c, DB.orgaos?.[c] || c]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([c, n]) => option(c, n, org))]);
+      ...Object.keys(counts).map(c => {
+        const st = orgStatus(c, counts[c]).st;
+        return [c, (DB.orgaos?.[c] || c) + (st === 'incompleta' || st === 'nao_coletado' ? ` (${STATUS_LABEL[st]})` : '')];
+      }).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([c, n]) => option(c, n, org))]);
     const go = () => {
       const q = new URLSearchParams();
-      if (yearSel.value) q.set('a', yearSel.value);
+      if (sp.q) q.set('q', sp.q);
+      if (sp.m !== 'all') q.set('m', sp.m);
+      if (sp.v) q.set('v', sp.v);
       if (orgSel.value) q.set('o', orgSel.value);
+      if (yearSel.value) { q.set('a', yearSel.value); q.set('d', kindSel.value); }
       location.hash = '#/painel' + (q.toString() ? '?' + q : '');
     };
-    yearSel.addEventListener('change', go); orgSel.addEventListener('change', go);
+    yearSel.addEventListener('change', go); kindSel.addEventListener('change', go); orgSel.addEventListener('change', go);
+    const STATE = { active: 'vigentes', expiring: 'a vencer', future: 'a iniciar', ended: 'encerrados' };
+    const topicBox = topic ? h('div', { class: 'notice info' }, h('b', { text: 'Painel de uma pesquisa: ' }),
+      [sp.q ? `“${sp.q}”` : null, sp.m !== 'all' ? `modo ${sp.m}` : null, sp.v ? `situação: ${STATE[sp.v] || sp.v}` : null].filter(Boolean).join(' · ') + '. ',
+      h('a', { href: keep(), text: 'Ver a lista destes contratos' }), ' · ', h('a', { href: '#/painel', text: 'Voltar ao painel geral' }),
+      found.P.dropped ? h('span', null, h('br'), `Nenhum contrato traz também “${found.P.dropped.join(' ')}”; o painel mostra o assunto sem essa palavra.`) : null) : null;
 
     const section = (title, intro, ...body) => h('section', { class: 'section' }, h('h2', { text: title }), intro ? h('p', { class: 'meta', text: intro }) : null, ...body);
     const orgItems = [...s.orgs.entries()].sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
@@ -943,16 +1041,35 @@
     const kinds = Object.fromEntries(s.kinds);
     const tile = (label, value, note) => h('div', { class: 'kpi' }, h('small', { text: label }), h('strong', { text: value }), note ? h('em', { text: note }) : null);
 
+    const covRows = Object.keys(counts).map(c => ({ c, n: counts[c], name: DB.orgaos?.[c] || c, ...orgStatus(c, counts[c]) }));
+    const covOrder = { nao_coletado: 0, incompleta: 1, sem_contratos: 2, completa: 3 };
+    covRows.sort((a, b) => covOrder[a.st] - covOrder[b.st] || a.name.localeCompare(b.name, 'pt-BR'));
+    const pendingN = covRows.filter(r => r.st === 'incompleta' || r.st === 'nao_coletado').length;
+    const coverageSection = h('section', { class: 'section', id: 'cobertura' },
+      h('h2', { text: 'Cobertura da base' }),
+      h('p', { class: 'meta', text: DB.cobertura?.known
+        ? `${fmtInt(covRows.length)} órgãos acompanhados. ${pendingN ? `${fmtInt(pendingN)} ainda têm períodos não consultados no PNCP: para eles, a falta de contratos não significa que não existam.` : 'Todos os períodos desde 2021 foram consultados.'} “Nenhum contrato no PNCP” quer dizer que a consulta foi feita e não encontrou contratos publicados.`
+        : 'Não foi possível ler o resumo da última coleta; a situação de cada órgão não está disponível agora.' }),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'cov' },
+        h('thead', null, h('tr', null, h('th', { text: 'Órgão' }), h('th', { text: 'Contratos na base' }), h('th', { text: 'Situação da coleta' }))),
+        h('tbody', null, covRows.map(r => h('tr', { class: 'cov-' + r.st },
+          h('td', null, h('a', { href: '#/busca?o=' + r.c, text: r.name })),
+          h('td', { class: 'num', text: fmtInt(r.n) }),
+          h('td', null, h('span', { class: 'cov-badge', text: STATUS_LABEL[r.st] }),
+            r.spans.length ? h('small', { text: ' períodos pendentes: ' + pendingText(r.spans) }) : null)))))));
+
     app.replaceChildren(h('article', { class: 'doc panel' },
-      h('h1', { tabindex: '-1', text: 'Painel dos contratos' }),
+      h('h1', { tabindex: '-1', text: topic ? 'Painel da pesquisa' : 'Painel dos contratos' }),
       h('p', { class: 'sub', text: 'Quanto a Prefeitura contratou, por meio de quais órgãos e com quais empresas, segundo o que foi publicado no PNCP. São valores contratados, não valores pagos.' }),
-      h('div', { class: 'fgrid monitor-filters' }, h('label', null, 'Ano de assinatura', yearSel), h('label', null, 'Órgão', orgSel)),
+      topicBox,
+      org ? orgCoverageNotice(org) : null,
+      h('div', { class: 'fgrid monitor-filters' }, h('label', null, 'Ano', yearSel), h('label', null, 'O ano se refere à', kindSel), h('label', null, 'Órgão', orgSel)),
       h('div', { class: 'kpis' },
         tile('Valor contratado', brlShort(s.total), 'valor global atualizado pelos aditivos coletados'),
         tile('Contratos', fmtInt(s.n), `${fmtInt(kinds['Contrato']?.n || 0)} contratos e ${fmtInt(kinds['Nota de empenho']?.n || 0)} notas de empenho`),
-        tile('Órgãos com contratos', fmtInt(s.orgs.size), `de ${fmtInt(Object.keys(DB.orgaos || {}).length)} órgãos monitorados`),
+        tile('Órgãos com contratos', fmtInt(s.orgs.size), `de ${fmtInt(Object.keys(DB.orgaos || {}).length)} acompanhados${pendingN ? `; ${fmtInt(pendingN)} com coleta incompleta` : ''}`),
         tile('Empresas contratadas', fmtInt(s.sups.size), 'CNPJs distintos')),
-      yearEntries.length > 1 && !year ? section('Valor contratado por ano de assinatura',
+      yearEntries.length > 1 && !year ? section(kind === 'ass' ? 'Valor contratado por ano de assinatura' : 'Valor contratado por ano de publicação no PNCP',
         yearEntries[yearEntries.length - 1].year === todaySP.slice(0, 4) ? `${todaySP.slice(0, 4)} ainda está em andamento.` : null, yearColumns(yearEntries)) : null,
       !org ? section('Órgãos que mais contrataram', 'Soma do valor contratado por órgão. Toque em um órgão para ver os contratos dele.', rankBars(orgItems)) : null,
       !org && subItems.length ? section('Subprefeituras', `Valor contratado no CNPJ de cada subprefeitura (${subItems.length} com contratos na base). Contratos da Secretaria das Subprefeituras aparecem no órgão dela.`, rankBars(subItems, { step: 32 })) : null,
@@ -960,6 +1077,7 @@
       section('Valor por categoria do objeto', 'Categoria declarada pelo órgão no PNCP. Passe o mouse ou toque para ver a quantidade e o valor médio.', rankBars(catItems)),
       section('Maiores contratos', 'Os 10 maiores valores contratados com estes filtros. Confira sempre o documento oficial: valores digitados errado no PNCP acontecem.',
         s.top.length ? h('ul', { class: 'list' }, s.top.map(r => miniRow(r, brlShort(r._v), `assinado em ${dateBR(r.assinatura)}`))) : h('p', { class: 'meta', text: 'Nenhum contrato com estes filtros.' })),
+      !topic ? coverageSection : null,
       h('div', { class: 'panel-notes' },
         s.pf.n ? h('p', null, h('b', { text: 'Pessoas físicas: ' }), `${fmtInt(s.pf.n)} contratos, somando ${brlShort(s.pf.v)}, foram firmados com pessoas físicas. Eles entram nos totais, mas nome e CPF não são publicados neste site, por respeito à LGPD.`) : null,
         s.repeated ? h('p', null, h('b', { text: 'Notas de empenho de contratos: ' }), `${fmtInt(s.repeated)} nota${s.repeated > 1 ? 's' : ''} de empenho ${s.repeated > 1 ? 'têm' : 'tem'} o mesmo processo e o mesmo fornecedor de um contrato da base. Elas entram na contagem, mas o valor não é somado de novo.`) : null,
@@ -967,6 +1085,7 @@
           ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,
         h('p', null, h('b', { text: 'Como ler: ' }), 'este painel é descritivo e não aponta irregularidades. Mostra o valor contratado registrado no PNCP, que pode mudar com aditivos, rescisões ou correções do órgão. Contratos não publicados no PNCP não aparecem. Os valores efetivamente pagos (SOF) entram quando a validação terminar. ', h('a', { href: '#/sobre', text: 'Saiba mais sobre a cobertura' }), '.'))));
     app.querySelector('h1').focus({ preventScroll: true });
+    if (u.get('ver') === 'cobertura') setTimeout(() => document.getElementById('cobertura')?.scrollIntoView({ block: 'start' }), 0);
   }
 
   // Compact overview for the home page.
@@ -1072,9 +1191,12 @@
 
   async function boot() {
     try {
-      const res = await fetch('data/contratos.json', { cache: 'no-cache' });
+      const [res, meta] = await Promise.all([
+        fetch('data/contratos.json', { cache: 'no-cache' }),
+        fetch('data/meta.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null)]);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       DB = prepare(await res.json());
+      DB.cobertura = coverage(meta);
     } catch (err) {
       app.replaceChildren(h('div', { class: 'empty boot' },
         h('p', { text: 'Não foi possível carregar a base de contratos.' }),
