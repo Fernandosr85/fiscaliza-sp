@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-04T00:17:13+00:00",
+ "gerado_em": "2026-12-04T01:28:17+00:00",
  "descricao": "Órgãos do Executivo municipal de São Paulo que publicam no PNCP. Diagnóstico manual: não altera a lista de órgãos coletados nem a base do site.",
  "periodo": {
   "compras": [
@@ -15,8 +15,8 @@
   "cnpjs_executivo": 66,
   "monitorados": 11,
   "nao_monitorados": 55,
-  "contratos_monitorados": 75,
-  "contratos_nao_monitorados": 875,
+  "contratos_monitorados": 15604,
+  "contratos_nao_monitorados": 3727,
   "compras_no_periodo": 3946,
   "compras_por_modalidade": {
    "Inexigibilidade": 1438,
@@ -50,6 +50,156 @@
    ]
   },
   {
+   "cnpj": "46854998000192",
+   "razao_social": "HOSPITAL DO SERVIDOR PUBLICO MUNICIPAL",
+   "monitorado": false,
+   "contratos_desde_2021": 465,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 321,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 214,
+    "Dispensa": 86,
+    "Inexigibilidade": 18,
+    "Concorrência - Eletrônica": 3
+   },
+   "unidades": [
+    {
+     "codigo": "925102",
+     "nome": "PMSP - HOSPITAL DO SERVIDOR PÚBLICO MUNICIPAL",
+     "compras": 321
+    }
+   ]
+  },
+  {
+   "cnpj": "33840043000134",
+   "razao_social": "SECRETARIA MUNICIPAL DE URBANISMO E LICENCIAMENTO",
+   "monitorado": false,
+   "contratos_desde_2021": 314,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 29,
+   "compras_por_modalidade": {
+    "Dispensa": 23,
+    "Pregão - Eletrônico": 3,
+    "Inexigibilidade": 3
+   },
+   "unidades": [
+    {
+     "codigo": "926367",
+     "nome": "PMSP - SECRETARIA MUNICIPAL DE LICENCIAMENTO",
+     "compras": 29
+    }
+   ]
+  },
+  {
+   "cnpj": "49269251000165",
+   "razao_social": "SECRETARIA MUNICIPAL DE GESTAO - SG",
+   "monitorado": false,
+   "contratos_desde_2021": 271,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 46,
+   "compras_por_modalidade": {
+    "Inexigibilidade": 21,
+    "Dispensa": 13,
+    "Pregão - Eletrônico": 10,
+    "Credenciamento": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925000",
+     "nome": "PMSP - SEGES - COORD GESTÃO BENS E SERVIÇOS",
+     "compras": 46
+    }
+   ]
+  },
+  {
+   "cnpj": "60269453000140",
+   "razao_social": "SECRETARIA MUNICIPAL DE ASSISTENCIA E DESENVOLVIMENTO SOCIAL",
+   "monitorado": false,
+   "contratos_desde_2021": 200,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 17,
+   "compras_por_modalidade": {
+    "Dispensa": 7,
+    "Pregão - Eletrônico": 5,
+    "Inexigibilidade": 3,
+    "Credenciamento": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925052",
+     "nome": "MSP-SECRETARIA MUN. ASSISTENCIA DESENV SOCIAL",
+     "compras": 17
+    }
+   ]
+  },
+  {
+   "cnpj": "46392122000171",
+   "razao_social": "SECRETARIA MUNICIPAL DE ESPORTES E LAZER _ SEME",
+   "monitorado": false,
+   "contratos_desde_2021": 186,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 10,
+   "compras_por_modalidade": {
+    "Dispensa": 6,
+    "Pregão - Eletrônico": 2,
+    "Inexigibilidade": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925055",
+     "nome": "PMSP - SECRETARIA DE ESPORTE LAZER/RECREAÇÃO",
+     "compras": 10
+    }
+   ]
+  },
+  {
+   "cnpj": "07420613000127",
+   "razao_social": "SECRETARIA MUNICIPAL DE DIREITOS HUMANOS E CIDADANIA",
+   "monitorado": false,
+   "contratos_desde_2021": 168,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 62,
+   "compras_por_modalidade": {
+    "Dispensa": 43,
+    "Inexigibilidade": 12,
+    "Pregão - Eletrônico": 7
+   },
+   "unidades": [
+    {
+     "codigo": "925062",
+     "nome": "PMSP - SECRETARIA DE DIR. HUMANOS E CIDADANIA",
+     "compras": 62
+    }
+   ]
+  },
+  {
+   "cnpj": "19153572000139",
+   "razao_social": "PREFEITURA REGIONAL SAPOPEMBA",
+   "monitorado": false,
+   "contratos_desde_2021": 130,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 12,
+   "compras_por_modalidade": {
+    "Dispensa": 7,
+    "Pregão - Eletrônico": 4,
+    "Inexigibilidade": 1
+   },
+   "unidades": [
+    {
+     "codigo": "926403",
+     "nome": "PMSP - SUBPREFEITURA SAPOPEMBA",
+     "compras": 12
+    }
+   ]
+  },
+  {
    "cnpj": "05510098000140",
    "razao_social": "SUBPREFEITURA M'BOI MIRIM",
    "monitorado": false,
@@ -65,6 +215,67 @@
      "codigo": "925081",
      "nome": "PMSP - SUBPREFEITURA M'BOI MIRIM",
      "compras": 5
+    }
+   ]
+  },
+  {
+   "cnpj": "05636771000193",
+   "razao_social": "SUBPREFEITURA IPIRANGA",
+   "monitorado": false,
+   "contratos_desde_2021": 109,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 11,
+   "compras_por_modalidade": {
+    "Dispensa": 6,
+    "Pregão - Eletrônico": 5
+   },
+   "unidades": [
+    {
+     "codigo": "925075",
+     "nome": "PMSP - SUBPREFEITURA IPIRANGA",
+     "compras": 11
+    }
+   ]
+  },
+  {
+   "cnpj": "29599447000100",
+   "razao_social": "CONTROLADORIA GERAL DO MUNICIPIO",
+   "monitorado": false,
+   "contratos_desde_2021": 108,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 32,
+   "compras_por_modalidade": {
+    "Dispensa": 30,
+    "Inexigibilidade": 2
+   },
+   "unidades": [
+    {
+     "codigo": "926389",
+     "nome": "PMSP - CONTROLADORIA GERAL DO MUNICIPIO",
+     "compras": 32
+    }
+   ]
+  },
+  {
+   "cnpj": "46392130000118",
+   "razao_social": "SECRETARIA MUNICIPAL DA FAZENDA",
+   "monitorado": false,
+   "contratos_desde_2021": 96,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 22,
+   "compras_por_modalidade": {
+    "Inexigibilidade": 13,
+    "Dispensa": 5,
+    "Pregão - Eletrônico": 4
+   },
+   "unidades": [
+    {
+     "codigo": "925011",
+     "nome": "PMSP - SECRETARIA MUNICIPAL DA FAZENDA",
+     "compras": 22
     }
    ]
   },
@@ -85,6 +296,171 @@
      "codigo": "926079",
      "nome": "PMSP - SECRETARIA MUNICIPAL SEGURANÇA URBANA",
      "compras": 15
+    }
+   ]
+  },
+  {
+   "cnpj": "46392155000111",
+   "razao_social": "SAO PAULO SECRETARIA MUNICIPAL DE MOBILIDADE E TRANSPORTES",
+   "monitorado": false,
+   "contratos_desde_2021": 85,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 13,
+   "compras_por_modalidade": {
+    "Dispensa": 7,
+    "Inexigibilidade": 6
+   },
+   "unidades": [
+    {
+     "codigo": "925018",
+     "nome": "PMSP - SECRETARIA DE MOBILIDADE E TRÂNSITO",
+     "compras": 13
+    }
+   ]
+  },
+  {
+   "cnpj": "15913253000123",
+   "razao_social": "FUNDACAO THEATRO MUNICIPAL DE SAO PAULO",
+   "monitorado": false,
+   "contratos_desde_2021": 83,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 16,
+   "compras_por_modalidade": {
+    "Dispensa": 11,
+    "Inexigibilidade": 3,
+    "Pregão - Eletrônico": 2
+   },
+   "unidades": [
+    {
+     "codigo": "926360",
+     "nome": "PMSP - FUNDACAO THEATRO MUNIC. DE SAO PAULO",
+     "compras": 16
+    }
+   ]
+  },
+  {
+   "cnpj": "46392163000168",
+   "razao_social": "SECRETARIA MUNICIPAL DE INOVACAO E TECNOLOGIA - SMIT",
+   "monitorado": false,
+   "contratos_desde_2021": 83,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 4,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 2,
+    "Dispensa": 2
+   },
+   "unidades": [
+    {
+     "codigo": "926345",
+     "nome": "PMSP - SECRETARIA DE INOVAÇÃO E TECNOLOGIA",
+     "compras": 4
+    }
+   ]
+  },
+  {
+   "cnpj": "46392072000122",
+   "razao_social": "PROCURADORIA GERAL DO MUNICIPIO - PGM",
+   "monitorado": false,
+   "contratos_desde_2021": 76,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 10,
+   "compras_por_modalidade": {
+    "Dispensa": 7,
+    "Inexigibilidade": 2,
+    "Pregão - Eletrônico": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925059",
+     "nome": "PMSP - PROCURADORIA GERAL DO MUNICÍPIO",
+     "compras": 10
+    }
+   ]
+  },
+  {
+   "cnpj": "06108854000172",
+   "razao_social": "SUBPREFEITURA FREGUESIA/BRASILANDIA",
+   "monitorado": false,
+   "contratos_desde_2021": 76,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 12,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 9,
+    "Dispensa": 3
+   },
+   "unidades": [
+    {
+     "codigo": "925073",
+     "nome": "PMSP - SUBPREFEITURA FREGUESIA/BRASILÂNDIA",
+     "compras": 12
+    }
+   ]
+  },
+  {
+   "cnpj": "05587823000189",
+   "razao_social": "SUBPREFEITURA CIDADE ADEMAR",
+   "monitorado": false,
+   "contratos_desde_2021": 74,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 42,
+   "compras_por_modalidade": {
+    "Dispensa": 22,
+    "Concorrência - Eletrônica": 17,
+    "Pregão - Eletrônico": 3
+   },
+   "unidades": [
+    {
+     "codigo": "925070",
+     "nome": "PMSP - SUBPREFEITURA CIDADE ADEMAR",
+     "compras": 42
+    }
+   ]
+  },
+  {
+   "cnpj": "46392171000104",
+   "razao_social": "SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA E OBRAS",
+   "monitorado": false,
+   "contratos_desde_2021": 70,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 32,
+   "compras_por_modalidade": {
+    "Dispensa": 16,
+    "Concorrência - Presencial": 13,
+    "Pregão - Eletrônico": 2,
+    "Inexigibilidade": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925058",
+     "nome": "PMSP - SECRETARIA DE INFRAEST. URBANA E OBRAS",
+     "compras": 32
+    }
+   ]
+  },
+  {
+   "cnpj": "05626770000168",
+   "razao_social": "SUBPREFEITURA VILA MARIANA",
+   "monitorado": false,
+   "contratos_desde_2021": 69,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 6,
+   "compras_por_modalidade": {
+    "Dispensa": 4,
+    "Pregão - Eletrônico": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925092",
+     "nome": "PMSP - SUBPREFEITURA VILA MARIANA",
+     "compras": 6
     }
    ]
   },
@@ -128,6 +504,27 @@
    ]
   },
   {
+   "cnpj": "05659015000180",
+   "razao_social": "SUBPREFEITURA JABAQUARA",
+   "monitorado": false,
+   "contratos_desde_2021": 44,
+   "janelas_com_falha": 0,
+   "na_base_atual": null,
+   "compras_no_periodo": 15,
+   "compras_por_modalidade": {
+    "Dispensa": 11,
+    "Pregão - Eletrônico": 3,
+    "Inexigibilidade": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925078",
+     "nome": "PMSP - SUBPREFEITURA JABAQUARA",
+     "compras": 15
+    }
+   ]
+  },
+  {
    "cnpj": "05494401000169",
    "razao_social": "SUBPREFEITURA PARELHEIROS",
    "monitorado": false,
@@ -149,6 +546,69 @@
    ]
   },
   {
+   "cnpj": "06056497000146",
+   "razao_social": "PMSP - SUBPREFEITURA ITAQUERA",
+   "monitorado": false,
+   "contratos_desde_2021": 33,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 8,
+   "compras_por_modalidade": {
+    "Dispensa": 5,
+    "Pregão - Eletrônico": 2,
+    "Concorrência - Eletrônica": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925014",
+     "nome": "PMSP - SUBPREFEITURA ITAQUERA",
+     "compras": 8
+    }
+   ]
+  },
+  {
+   "cnpj": "05629151000127",
+   "razao_social": "SUBPREFEITURA DE PIRITUBA/ JARAGUA",
+   "monitorado": false,
+   "contratos_desde_2021": 32,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 13,
+   "compras_por_modalidade": {
+    "Dispensa": 10,
+    "Concorrência - Eletrônica": 2,
+    "Pregão - Eletrônico": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925087",
+     "nome": "PMSP - SUBPREFEITURA PIRITUBA/JARAGUÁ",
+     "compras": 13
+    }
+   ]
+  },
+  {
+   "cnpj": "47109087000101",
+   "razao_social": "INSTITUTO DE PREVIDENCIA MUNICIPAL DE SAO PAULO IPREM",
+   "monitorado": false,
+   "contratos_desde_2021": 31,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 19,
+   "compras_por_modalidade": {
+    "Dispensa": 10,
+    "Inexigibilidade": 7,
+    "Pregão - Eletrônico": 2
+   },
+   "unidades": [
+    {
+     "codigo": "928138",
+     "nome": "PMSP - INSTITUTO DE PREVID.MUNIC.DE SÃO PAULO",
+     "compras": 19
+    }
+   ]
+  },
+  {
    "cnpj": "05568649000127",
    "razao_social": "SUBPREFEITURA SANTO AMARO",
    "monitorado": false,
@@ -165,6 +625,66 @@
      "codigo": "927353",
      "nome": "PMSP - SUBPREFEITURA SANTO AMARO",
      "compras": 6
+    }
+   ]
+  },
+  {
+   "cnpj": "05604369000127",
+   "razao_social": "SUBPREFEITURA CAMPO LIMPO",
+   "monitorado": false,
+   "contratos_desde_2021": 17,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 18,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 12,
+    "Dispensa": 6
+   },
+   "unidades": [
+    {
+     "codigo": "925067",
+     "nome": "PMSP - SUBPREFEITURA CAMPO LIMPO",
+     "compras": 18
+    }
+   ]
+  },
+  {
+   "cnpj": "05579739000113",
+   "razao_social": "SUBPREFEITURA DO ITAIM PAULISTA",
+   "monitorado": false,
+   "contratos_desde_2021": 17,
+   "janelas_com_falha": 2,
+   "na_base_atual": null,
+   "compras_no_periodo": 15,
+   "compras_por_modalidade": {
+    "Dispensa": 12,
+    "Pregão - Eletrônico": 3
+   },
+   "unidades": [
+    {
+     "codigo": "925076",
+     "nome": "PMSP - SUBPREFEITURA ITAIM PAULISTA",
+     "compras": 15
+    }
+   ]
+  },
+  {
+   "cnpj": "05652348000187",
+   "razao_social": "SUBPREFEITURA SANTANA/TUCURUVI",
+   "monitorado": false,
+   "contratos_desde_2021": 14,
+   "janelas_com_falha": 1,
+   "na_base_atual": null,
+   "compras_no_periodo": 14,
+   "compras_por_modalidade": {
+    "Dispensa": 10,
+    "Concorrência - Eletrônica": 4
+   },
+   "unidades": [
+    {
+     "codigo": "925088",
+     "nome": "PMSP - SUBPREFEITURA SANTANA/TUCURUVI",
+     "compras": 14
     }
    ]
   },
@@ -230,22 +750,23 @@
    ]
   },
   {
-   "cnpj": "29599447000100",
-   "razao_social": "CONTROLADORIA GERAL DO MUNICIPIO",
+   "cnpj": "05667941000105",
+   "razao_social": "SUBPREFEITURA DE GUAIANASES",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 1,
+   "janelas_com_falha": 2,
    "na_base_atual": null,
-   "compras_no_periodo": 32,
+   "compras_no_periodo": 34,
    "compras_por_modalidade": {
-    "Dispensa": 30,
-    "Inexigibilidade": 2
+    "Pregão - Eletrônico": 31,
+    "Inexigibilidade": 2,
+    "Concorrência - Presencial": 1
    },
    "unidades": [
     {
-     "codigo": "926389",
-     "nome": "PMSP - CONTROLADORIA GERAL DO MUNICIPIO",
-     "compras": 32
+     "codigo": "925074",
+     "nome": "PMSP - SUBPREFEITURA GUAIANASES",
+     "compras": 34
     }
    ]
   },
@@ -253,7 +774,7 @@
    "cnpj": "07039800000165",
    "razao_social": "FUNDACAO PAULISTANA DE EDUCACAO, TECNOLOGIA E CULTURA",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 12,
@@ -270,74 +791,10 @@
    ]
   },
   {
-   "cnpj": "15913253000123",
-   "razao_social": "FUNDACAO THEATRO MUNICIPAL DE SAO PAULO",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 16,
-   "compras_por_modalidade": {
-    "Dispensa": 11,
-    "Inexigibilidade": 3,
-    "Pregão - Eletrônico": 2
-   },
-   "unidades": [
-    {
-     "codigo": "926360",
-     "nome": "PMSP - FUNDACAO THEATRO MUNIC. DE SAO PAULO",
-     "compras": 16
-    }
-   ]
-  },
-  {
-   "cnpj": "46854998000192",
-   "razao_social": "HOSPITAL DO SERVIDOR PUBLICO MUNICIPAL",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 321,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 214,
-    "Dispensa": 86,
-    "Inexigibilidade": 18,
-    "Concorrência - Eletrônica": 3
-   },
-   "unidades": [
-    {
-     "codigo": "925102",
-     "nome": "PMSP - HOSPITAL DO SERVIDOR PÚBLICO MUNICIPAL",
-     "compras": 321
-    }
-   ]
-  },
-  {
-   "cnpj": "47109087000101",
-   "razao_social": "INSTITUTO DE PREVIDENCIA MUNICIPAL DE SAO PAULO IPREM",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 19,
-   "compras_por_modalidade": {
-    "Dispensa": 10,
-    "Inexigibilidade": 7,
-    "Pregão - Eletrônico": 2
-   },
-   "unidades": [
-    {
-     "codigo": "928138",
-     "nome": "PMSP - INSTITUTO DE PREVID.MUNIC.DE SÃO PAULO",
-     "compras": 19
-    }
-   ]
-  },
-  {
    "cnpj": "47902648000117",
    "razao_social": "PMSP - COMPANHIA DE ENGENHARIA DE TRÁFEGO",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 24,
@@ -357,7 +814,7 @@
    "cnpj": "60850575000125",
    "razao_social": "PMSP - COMPANHIA METROPOLITANA DE HABITAÇÃO",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 35,
@@ -377,7 +834,7 @@
    "cnpj": "43076702000161",
    "razao_social": "PMSP - EMPRESA DE TEC. DA INFORMAÇÃO - PRODAM",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 57,
@@ -397,7 +854,7 @@
    "cnpj": "11958828000173",
    "razao_social": "PMSP - SAO PAULO OBRAS",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 9,
@@ -417,8 +874,8 @@
    "cnpj": "05587519000131",
    "razao_social": "PMSP - SUBPREFEITURA ARICANDUVA/FORMOSA/CARRAO",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 1,
    "na_base_atual": null,
    "compras_no_periodo": 21,
    "compras_por_modalidade": {
@@ -435,31 +892,10 @@
    ]
   },
   {
-   "cnpj": "06056497000146",
-   "razao_social": "PMSP - SUBPREFEITURA ITAQUERA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 8,
-   "compras_por_modalidade": {
-    "Dispensa": 5,
-    "Pregão - Eletrônico": 2,
-    "Concorrência - Eletrônica": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925014",
-     "nome": "PMSP - SUBPREFEITURA ITAQUERA",
-     "compras": 8
-    }
-   ]
-  },
-  {
    "cnpj": "11702587000105",
    "razao_social": "PMSP - SÃO PAULO PARCERIAS S.A.",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 10,
@@ -476,136 +912,10 @@
    ]
   },
   {
-   "cnpj": "19153572000139",
-   "razao_social": "PREFEITURA REGIONAL SAPOPEMBA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 12,
-   "compras_por_modalidade": {
-    "Dispensa": 7,
-    "Pregão - Eletrônico": 4,
-    "Inexigibilidade": 1
-   },
-   "unidades": [
-    {
-     "codigo": "926403",
-     "nome": "PMSP - SUBPREFEITURA SAPOPEMBA",
-     "compras": 12
-    }
-   ]
-  },
-  {
-   "cnpj": "46392072000122",
-   "razao_social": "PROCURADORIA GERAL DO MUNICIPIO - PGM",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 10,
-   "compras_por_modalidade": {
-    "Dispensa": 7,
-    "Inexigibilidade": 2,
-    "Pregão - Eletrônico": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925059",
-     "nome": "PMSP - PROCURADORIA GERAL DO MUNICÍPIO",
-     "compras": 10
-    }
-   ]
-  },
-  {
-   "cnpj": "46392155000111",
-   "razao_social": "SAO PAULO SECRETARIA MUNICIPAL DE MOBILIDADE E TRANSPORTES",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 13,
-   "compras_por_modalidade": {
-    "Dispensa": 7,
-    "Inexigibilidade": 6
-   },
-   "unidades": [
-    {
-     "codigo": "925018",
-     "nome": "PMSP - SECRETARIA DE MOBILIDADE E TRÂNSITO",
-     "compras": 13
-    }
-   ]
-  },
-  {
-   "cnpj": "46392130000118",
-   "razao_social": "SECRETARIA MUNICIPAL DA FAZENDA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 22,
-   "compras_por_modalidade": {
-    "Inexigibilidade": 13,
-    "Dispensa": 5,
-    "Pregão - Eletrônico": 4
-   },
-   "unidades": [
-    {
-     "codigo": "925011",
-     "nome": "PMSP - SECRETARIA MUNICIPAL DA FAZENDA",
-     "compras": 22
-    }
-   ]
-  },
-  {
-   "cnpj": "60269453000140",
-   "razao_social": "SECRETARIA MUNICIPAL DE ASSISTENCIA E DESENVOLVIMENTO SOCIAL",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 17,
-   "compras_por_modalidade": {
-    "Dispensa": 7,
-    "Pregão - Eletrônico": 5,
-    "Inexigibilidade": 3,
-    "Credenciamento": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925052",
-     "nome": "MSP-SECRETARIA MUN. ASSISTENCIA DESENV SOCIAL",
-     "compras": 17
-    }
-   ]
-  },
-  {
-   "cnpj": "07420613000127",
-   "razao_social": "SECRETARIA MUNICIPAL DE DIREITOS HUMANOS E CIDADANIA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 62,
-   "compras_por_modalidade": {
-    "Dispensa": 43,
-    "Inexigibilidade": 12,
-    "Pregão - Eletrônico": 7
-   },
-   "unidades": [
-    {
-     "codigo": "925062",
-     "nome": "PMSP - SECRETARIA DE DIR. HUMANOS E CIDADANIA",
-     "compras": 62
-    }
-   ]
-  },
-  {
    "cnpj": "46392114001288",
    "razao_social": "SECRETARIA MUNICIPAL DE EDUCACAO",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 4,
@@ -621,53 +931,10 @@
    ]
   },
   {
-   "cnpj": "46392122000171",
-   "razao_social": "SECRETARIA MUNICIPAL DE ESPORTES E LAZER _ SEME",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 10,
-   "compras_por_modalidade": {
-    "Dispensa": 6,
-    "Pregão - Eletrônico": 2,
-    "Inexigibilidade": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925055",
-     "nome": "PMSP - SECRETARIA DE ESPORTE LAZER/RECREAÇÃO",
-     "compras": 10
-    }
-   ]
-  },
-  {
-   "cnpj": "49269251000165",
-   "razao_social": "SECRETARIA MUNICIPAL DE GESTAO - SG",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 46,
-   "compras_por_modalidade": {
-    "Inexigibilidade": 21,
-    "Dispensa": 13,
-    "Pregão - Eletrônico": 10,
-    "Credenciamento": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925000",
-     "nome": "PMSP - SEGES - COORD GESTÃO BENS E SERVIÇOS",
-     "compras": 46
-    }
-   ]
-  },
-  {
    "cnpj": "46392106000189",
    "razao_social": "SECRETARIA MUNICIPAL DE HABITACAO",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 11,
@@ -684,74 +951,11 @@
    ]
   },
   {
-   "cnpj": "46392171000104",
-   "razao_social": "SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA E OBRAS",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 32,
-   "compras_por_modalidade": {
-    "Dispensa": 16,
-    "Concorrência - Presencial": 13,
-    "Pregão - Eletrônico": 2,
-    "Inexigibilidade": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925058",
-     "nome": "PMSP - SECRETARIA DE INFRAEST. URBANA E OBRAS",
-     "compras": 32
-    }
-   ]
-  },
-  {
-   "cnpj": "46392163000168",
-   "razao_social": "SECRETARIA MUNICIPAL DE INOVACAO E TECNOLOGIA - SMIT",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 4,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 2,
-    "Dispensa": 2
-   },
-   "unidades": [
-    {
-     "codigo": "926345",
-     "nome": "PMSP - SECRETARIA DE INOVAÇÃO E TECNOLOGIA",
-     "compras": 4
-    }
-   ]
-  },
-  {
-   "cnpj": "33840043000134",
-   "razao_social": "SECRETARIA MUNICIPAL DE URBANISMO E LICENCIAMENTO",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 29,
-   "compras_por_modalidade": {
-    "Dispensa": 23,
-    "Pregão - Eletrônico": 3,
-    "Inexigibilidade": 3
-   },
-   "unidades": [
-    {
-     "codigo": "926367",
-     "nome": "PMSP - SECRETARIA MUNICIPAL DE LICENCIAMENTO",
-     "compras": 29
-    }
-   ]
-  },
-  {
    "cnpj": "05658353000105",
    "razao_social": "SMSUB - SUBPREFEITURA LAPA",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 2,
    "na_base_atual": null,
    "compras_no_periodo": 8,
    "compras_por_modalidade": {
@@ -767,73 +971,11 @@
    ]
   },
   {
-   "cnpj": "05604369000127",
-   "razao_social": "SUBPREFEITURA CAMPO LIMPO",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 18,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 12,
-    "Dispensa": 6
-   },
-   "unidades": [
-    {
-     "codigo": "925067",
-     "nome": "PMSP - SUBPREFEITURA CAMPO LIMPO",
-     "compras": 18
-    }
-   ]
-  },
-  {
-   "cnpj": "05587823000189",
-   "razao_social": "SUBPREFEITURA CIDADE ADEMAR",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 42,
-   "compras_por_modalidade": {
-    "Dispensa": 22,
-    "Concorrência - Eletrônica": 17,
-    "Pregão - Eletrônico": 3
-   },
-   "unidades": [
-    {
-     "codigo": "925070",
-     "nome": "PMSP - SUBPREFEITURA CIDADE ADEMAR",
-     "compras": 42
-    }
-   ]
-  },
-  {
-   "cnpj": "05667941000105",
-   "razao_social": "SUBPREFEITURA DE GUAIANASES",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 34,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 31,
-    "Inexigibilidade": 2,
-    "Concorrência - Presencial": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925074",
-     "nome": "PMSP - SUBPREFEITURA GUAIANASES",
-     "compras": 34
-    }
-   ]
-  },
-  {
    "cnpj": "05655070000100",
    "razao_social": "SUBPREFEITURA DE JACANA-TREMEMBE - SUB-JT",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 2,
    "na_base_atual": null,
    "compras_no_periodo": 7,
    "compras_por_modalidade": {
@@ -853,8 +995,8 @@
    "cnpj": "05649898000147",
    "razao_social": "SUBPREFEITURA DE PINHEIROS",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 3,
    "na_base_atual": null,
    "compras_no_periodo": 7,
    "compras_por_modalidade": {
@@ -870,52 +1012,11 @@
    ]
   },
   {
-   "cnpj": "05629151000127",
-   "razao_social": "SUBPREFEITURA DE PIRITUBA/ JARAGUA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 13,
-   "compras_por_modalidade": {
-    "Dispensa": 10,
-    "Concorrência - Eletrônica": 2,
-    "Pregão - Eletrônico": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925087",
-     "nome": "PMSP - SUBPREFEITURA PIRITUBA/JARAGUÁ",
-     "compras": 13
-    }
-   ]
-  },
-  {
-   "cnpj": "05579739000113",
-   "razao_social": "SUBPREFEITURA DO ITAIM PAULISTA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 15,
-   "compras_por_modalidade": {
-    "Dispensa": 12,
-    "Pregão - Eletrônico": 3
-   },
-   "unidades": [
-    {
-     "codigo": "925076",
-     "nome": "PMSP - SUBPREFEITURA ITAIM PAULISTA",
-     "compras": 15
-    }
-   ]
-  },
-  {
    "cnpj": "05612822000147",
    "razao_social": "SUBPREFEITURA ERMELINO MATARAZZO",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 3,
    "na_base_atual": null,
    "compras_no_periodo": 3,
    "compras_por_modalidade": {
@@ -931,72 +1032,11 @@
    ]
   },
   {
-   "cnpj": "06108854000172",
-   "razao_social": "SUBPREFEITURA FREGUESIA/BRASILANDIA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 12,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 9,
-    "Dispensa": 3
-   },
-   "unidades": [
-    {
-     "codigo": "925073",
-     "nome": "PMSP - SUBPREFEITURA FREGUESIA/BRASILÂNDIA",
-     "compras": 12
-    }
-   ]
-  },
-  {
-   "cnpj": "05636771000193",
-   "razao_social": "SUBPREFEITURA IPIRANGA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 11,
-   "compras_por_modalidade": {
-    "Dispensa": 6,
-    "Pregão - Eletrônico": 5
-   },
-   "unidades": [
-    {
-     "codigo": "925075",
-     "nome": "PMSP - SUBPREFEITURA IPIRANGA",
-     "compras": 11
-    }
-   ]
-  },
-  {
-   "cnpj": "05659015000180",
-   "razao_social": "SUBPREFEITURA JABAQUARA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 15,
-   "compras_por_modalidade": {
-    "Dispensa": 11,
-    "Pregão - Eletrônico": 3,
-    "Inexigibilidade": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925078",
-     "nome": "PMSP - SUBPREFEITURA JABAQUARA",
-     "compras": 15
-    }
-   ]
-  },
-  {
    "cnpj": "05611299000134",
    "razao_social": "SUBPREFEITURA MOOCA",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 2,
    "na_base_atual": null,
    "compras_no_periodo": 18,
    "compras_por_modalidade": {
@@ -1015,8 +1055,8 @@
    "cnpj": "05640843000176",
    "razao_social": "SUBPREFEITURA PENHA",
    "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 0,
+   "janelas_com_falha": 1,
    "na_base_atual": null,
    "compras_no_periodo": 20,
    "compras_por_modalidade": {
@@ -1033,30 +1073,10 @@
    ]
   },
   {
-   "cnpj": "05652348000187",
-   "razao_social": "SUBPREFEITURA SANTANA/TUCURUVI",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 14,
-   "compras_por_modalidade": {
-    "Dispensa": 10,
-    "Concorrência - Eletrônica": 4
-   },
-   "unidades": [
-    {
-     "codigo": "925088",
-     "nome": "PMSP - SUBPREFEITURA SANTANA/TUCURUVI",
-     "compras": 14
-    }
-   ]
-  },
-  {
    "cnpj": "05639268000191",
    "razao_social": "SUBPREFEITURA SAO MATEUS",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 11,
@@ -1116,30 +1136,10 @@
    ]
   },
   {
-   "cnpj": "05626770000168",
-   "razao_social": "SUBPREFEITURA VILA MARIANA",
-   "monitorado": false,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": null,
-   "compras_no_periodo": 6,
-   "compras_por_modalidade": {
-    "Dispensa": 4,
-    "Pregão - Eletrônico": 2
-   },
-   "unidades": [
-    {
-     "codigo": "925092",
-     "nome": "PMSP - SUBPREFEITURA VILA MARIANA",
-     "compras": 6
-    }
-   ]
-  },
-  {
    "cnpj": "05969123000159",
    "razao_social": "SUBPREFEITURA VILA PRUDENTE",
    "monitorado": false,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 0,
    "janelas_com_falha": 0,
    "na_base_atual": null,
    "compras_no_periodo": 22,
@@ -1157,43 +1157,26 @@
    ]
   },
   {
-   "cnpj": "05563306000170",
-   "razao_social": "SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+   "cnpj": "49269244000163",
+   "razao_social": "SAO PAULO SECRETARIA MUNICIPAL DE CULTURA",
    "monitorado": true,
-   "contratos_desde_2021": 75,
+   "contratos_desde_2021": 6389,
    "janelas_com_falha": 0,
-   "na_base_atual": 75,
-   "compras_no_periodo": 9,
+   "na_base_atual": 6384,
+   "compras_no_periodo": 919,
    "compras_por_modalidade": {
-    "Dispensa": 4,
-    "Pregão - Eletrônico": 3,
-    "Concorrência - Eletrônica": 2
+    "Inexigibilidade": 874,
+    "Dispensa": 19,
+    "Pregão - Eletrônico": 12,
+    "Credenciamento": 7,
+    "Concorrência - Eletrônica": 4,
+    "Concurso": 3
    },
    "unidades": [
     {
-     "codigo": "925069",
-     "nome": "PMSP - SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
-     "compras": 9
-    }
-   ]
-  },
-  {
-   "cnpj": "41814509000155",
-   "razao_social": "AGENCIA REGULADORA DE SERVICOS PUBLICOS DO MUNICIPIO DE SAO PAULO SP REGULA",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 32,
-   "compras_no_periodo": 13,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 8,
-    "Dispensa": 5
-   },
-   "unidades": [
-    {
-     "codigo": "928728",
-     "nome": "PMSP - AGÊNCIA REGIONAL DE SERVIÇOS PÚBLICOS",
-     "compras": 13
+     "codigo": "925054",
+     "nome": "PMSP - SECRETARIA MUNICIPAL DE CULTURA/SP",
+     "compras": 919
     }
    ]
   },
@@ -1201,8 +1184,8 @@
    "cnpj": "13864377000130",
    "razao_social": "FUNDO MUNICIPAL DE SAUDE - FMS",
    "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
+   "contratos_desde_2021": 5030,
+   "janelas_com_falha": 1,
    "na_base_atual": 9680,
    "compras_no_periodo": 1010,
    "compras_por_modalidade": {
@@ -1250,138 +1233,10 @@
    ]
   },
   {
-   "cnpj": "46395000000139",
-   "razao_social": "MUNICIPIO DE SAO PAULO",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 124,
-   "compras_no_periodo": 33,
-   "compras_por_modalidade": {
-    "Dispensa": 23,
-    "Pregão - Eletrônico": 9,
-    "Credenciamento": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925056",
-     "nome": "PMSP - SECRETARIA DO GOVERNO MUNICIPAL",
-     "compras": 33
-    }
-   ]
-  },
-  {
-   "cnpj": "45000431000196",
-   "razao_social": "PMSP - SECRETARIA MUNICIPAL DE TURISMO",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 60,
-   "compras_no_periodo": 3,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 2,
-    "Concorrência - Eletrônica": 1
-   },
-   "unidades": [
-    {
-     "codigo": "929509",
-     "nome": "PMSP - SECRETARIA MUNICIPAL DE TURISMO",
-     "compras": 3
-    }
-   ]
-  },
-  {
-   "cnpj": "74118514000182",
-   "razao_social": "SAO PAULO SECRETARIA DO VERDE E DO MEIO AMBIENTE",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 68,
-   "compras_no_periodo": 21,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 12,
-    "Dispensa": 8,
-    "Concorrência - Eletrônica": 1
-   },
-   "unidades": [
-    {
-     "codigo": "925020",
-     "nome": "PMSP - SECRETARIA DO VERDE E DO MEIO AMBIENTE",
-     "compras": 21
-    }
-   ]
-  },
-  {
-   "cnpj": "49269244000163",
-   "razao_social": "SAO PAULO SECRETARIA MUNICIPAL DE CULTURA",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 6384,
-   "compras_no_periodo": 919,
-   "compras_por_modalidade": {
-    "Inexigibilidade": 874,
-    "Dispensa": 19,
-    "Pregão - Eletrônico": 12,
-    "Credenciamento": 7,
-    "Concorrência - Eletrônica": 4,
-    "Concurso": 3
-   },
-   "unidades": [
-    {
-     "codigo": "925054",
-     "nome": "PMSP - SECRETARIA MUNICIPAL DE CULTURA/SP",
-     "compras": 919
-    }
-   ]
-  },
-  {
-   "cnpj": "08082743000160",
-   "razao_social": "SECRETARIA MUNICIPAL DA PESSOA COM DEFICIENCIA",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 247,
-   "compras_no_periodo": 35,
-   "compras_por_modalidade": {
-    "Pregão - Eletrônico": 16,
-    "Inexigibilidade": 11,
-    "Dispensa": 8
-   },
-   "unidades": [
-    {
-     "codigo": "925127",
-     "nome": "PMSP - SECRETARIA DA PESS COM DEF.E MOB. RED.",
-     "compras": 35
-    }
-   ]
-  },
-  {
-   "cnpj": "49269236000117",
-   "razao_social": "SECRETARIA MUNICIPAL DAS SUBPREFEITURAS",
-   "monitorado": true,
-   "contratos_desde_2021": null,
-   "janelas_com_falha": 0,
-   "na_base_atual": 210,
-   "compras_no_periodo": 24,
-   "compras_por_modalidade": {
-    "Concorrência - Eletrônica": 10,
-    "Dispensa": 8,
-    "Pregão - Eletrônico": 6
-   },
-   "unidades": [
-    {
-     "codigo": "925004",
-     "nome": "PMSP - SECRETARIA DAS PREFEITURAS REGIONAIS",
-     "compras": 24
-    }
-   ]
-  },
-  {
    "cnpj": "46392114000125",
    "razao_social": "SECRETARIA MUNICIPAL DE EDUCACAO",
    "monitorado": true,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 3288,
    "janelas_com_falha": 0,
    "na_base_atual": 3271,
    "compras_no_periodo": 625,
@@ -1464,10 +1319,52 @@
    ]
   },
   {
+   "cnpj": "08082743000160",
+   "razao_social": "SECRETARIA MUNICIPAL DA PESSOA COM DEFICIENCIA",
+   "monitorado": true,
+   "contratos_desde_2021": 224,
+   "janelas_com_falha": 1,
+   "na_base_atual": 247,
+   "compras_no_periodo": 35,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 16,
+    "Inexigibilidade": 11,
+    "Dispensa": 8
+   },
+   "unidades": [
+    {
+     "codigo": "925127",
+     "nome": "PMSP - SECRETARIA DA PESS COM DEF.E MOB. RED.",
+     "compras": 35
+    }
+   ]
+  },
+  {
+   "cnpj": "49269236000117",
+   "razao_social": "SECRETARIA MUNICIPAL DAS SUBPREFEITURAS",
+   "monitorado": true,
+   "contratos_desde_2021": 206,
+   "janelas_com_falha": 1,
+   "na_base_atual": 210,
+   "compras_no_periodo": 24,
+   "compras_por_modalidade": {
+    "Concorrência - Eletrônica": 10,
+    "Dispensa": 8,
+    "Pregão - Eletrônico": 6
+   },
+   "unidades": [
+    {
+     "codigo": "925004",
+     "nome": "PMSP - SECRETARIA DAS PREFEITURAS REGIONAIS",
+     "compras": 24
+    }
+   ]
+  },
+  {
    "cnpj": "05658440000154",
    "razao_social": "SMSUB - SUBPREFEITURA CAPELA DO SOCORRO",
    "monitorado": true,
-   "contratos_desde_2021": null,
+   "contratos_desde_2021": 179,
    "janelas_com_falha": 0,
    "na_base_atual": 179,
    "compras_no_periodo": 20,
@@ -1481,6 +1378,109 @@
      "codigo": "925068",
      "nome": "PMSP - SUBPREFEITURA CAPELA DO SOCORRO",
      "compras": 20
+    }
+   ]
+  },
+  {
+   "cnpj": "46395000000139",
+   "razao_social": "MUNICIPIO DE SAO PAULO",
+   "monitorado": true,
+   "contratos_desde_2021": 96,
+   "janelas_com_falha": 1,
+   "na_base_atual": 124,
+   "compras_no_periodo": 33,
+   "compras_por_modalidade": {
+    "Dispensa": 23,
+    "Pregão - Eletrônico": 9,
+    "Credenciamento": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925056",
+     "nome": "PMSP - SECRETARIA DO GOVERNO MUNICIPAL",
+     "compras": 33
+    }
+   ]
+  },
+  {
+   "cnpj": "05563306000170",
+   "razao_social": "SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+   "monitorado": true,
+   "contratos_desde_2021": 75,
+   "janelas_com_falha": 0,
+   "na_base_atual": 75,
+   "compras_no_periodo": 9,
+   "compras_por_modalidade": {
+    "Dispensa": 4,
+    "Pregão - Eletrônico": 3,
+    "Concorrência - Eletrônica": 2
+   },
+   "unidades": [
+    {
+     "codigo": "925069",
+     "nome": "PMSP - SUBPREFEITURA CASA VERDE/CACHOEIRINHA",
+     "compras": 9
+    }
+   ]
+  },
+  {
+   "cnpj": "74118514000182",
+   "razao_social": "SAO PAULO SECRETARIA DO VERDE E DO MEIO AMBIENTE",
+   "monitorado": true,
+   "contratos_desde_2021": 68,
+   "janelas_com_falha": 0,
+   "na_base_atual": 68,
+   "compras_no_periodo": 21,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 12,
+    "Dispensa": 8,
+    "Concorrência - Eletrônica": 1
+   },
+   "unidades": [
+    {
+     "codigo": "925020",
+     "nome": "PMSP - SECRETARIA DO VERDE E DO MEIO AMBIENTE",
+     "compras": 21
+    }
+   ]
+  },
+  {
+   "cnpj": "41814509000155",
+   "razao_social": "AGENCIA REGULADORA DE SERVICOS PUBLICOS DO MUNICIPIO DE SAO PAULO SP REGULA",
+   "monitorado": true,
+   "contratos_desde_2021": 25,
+   "janelas_com_falha": 1,
+   "na_base_atual": 32,
+   "compras_no_periodo": 13,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 8,
+    "Dispensa": 5
+   },
+   "unidades": [
+    {
+     "codigo": "928728",
+     "nome": "PMSP - AGÊNCIA REGIONAL DE SERVIÇOS PÚBLICOS",
+     "compras": 13
+    }
+   ]
+  },
+  {
+   "cnpj": "45000431000196",
+   "razao_social": "PMSP - SECRETARIA MUNICIPAL DE TURISMO",
+   "monitorado": true,
+   "contratos_desde_2021": 24,
+   "janelas_com_falha": 2,
+   "na_base_atual": 60,
+   "compras_no_periodo": 3,
+   "compras_por_modalidade": {
+    "Pregão - Eletrônico": 2,
+    "Concorrência - Eletrônica": 1
+   },
+   "unidades": [
+    {
+     "codigo": "929509",
+     "nome": "PMSP - SECRETARIA MUNICIPAL DE TURISMO",
+     "compras": 3
     }
    ]
   }
@@ -1502,7 +1502,6 @@
  "avisos": [
   "compras 2025-02-01..2025-02-28 modalidade 8 página 5: Falha ao consultar https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataInicial=20250201&dataFinal=20250228&c",
   "compras 2025-04-01..2025-04-30 modalidade 8 página 16: Falha ao consultar https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataInicial=20250401&dataFinal=20250430&c",
-  "tempo máximo atingido na varredura de compras; resultado parcial",
-  "tempo máximo atingido na contagem de contratos; contagens faltantes ficam nulas"
+  "tempo máximo atingido na varredura de compras; resultado parcial"
  ]
 }
