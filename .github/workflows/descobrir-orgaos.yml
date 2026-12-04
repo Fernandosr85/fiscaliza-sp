@@ -28,7 +28,7 @@ concurrency:
 jobs:
   descobrir:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 230
     env:
       INICIO: ${{ inputs.inicio_compras }}
     steps:
