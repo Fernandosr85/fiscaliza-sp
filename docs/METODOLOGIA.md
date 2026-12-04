@@ -9,13 +9,20 @@ Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de valida�
 - **Atualização incremental:** cada coleta reconsulta as publicações recentes (45 dias por padrão), mescla com a base pelo identificador PNCP e busca aditivos, documentos e a modalidade da licitação dos contratos novos ou alterados. Órgãos sem contratos na base recebem a carga completa desde 2021.
 - **Resistência a instabilidade:** cada execução para no limite de tempo, salva o que coletou e registra as janelas de publicação pendentes, que são repetidas na execução seguinte. Janelas que falham são divididas ao meio antes de desistir.
 
+## Busca
+
+- **Palavras obrigatórias:** quando a pesquisa aciona termos relacionados ("asfalto" também procura recapeamento, pavimentação etc.), as outras palavras continuam obrigatórias: "asfalto Pinheiros" só traz contratos com algum termo de pavimentação **e** "Pinheiros". Se nenhum contrato tiver todas as palavras, o site mostra os contratos do assunto sem as palavras que faltaram e avisa quais foram deixadas de lado.
+- **Ano:** o filtro de ano pode se referir à publicação no PNCP ou à assinatura do contrato. Os links do painel abrem a busca com o mesmo ano (por assinatura) e o mesmo órgão.
+- **Somas:** a soma dos resultados segue as mesmas regras do painel (abaixo).
+
 ## Painel
 
 - **Valor contratado:** valor global do contrato no PNCP, atualizado pelo último termo aditivo coletado. Não é valor pago.
 - **Ano:** ano de assinatura (ou de publicação, quando a assinatura falta).
 - **Órgãos e subprefeituras:** soma por CNPJ do órgão contratante. O ranking de subprefeituras considera o CNPJ de cada subprefeitura; contratos da Secretaria das Subprefeituras aparecem no órgão dela. É uma visão por contratante, não pelo local onde o serviço é prestado.
 - **Empresas:** soma por CNPJ do fornecedor. Pessoas físicas entram nos totais sem identificação.
-- **Valores impossíveis:** valores acima de R$ 100 bilhões, ou acima de R$ 10 bilhões cujos dígitos repetem o número do processo, são tratados como erro de digitação no PNCP: ficam fora das somas e aparecem listados à parte, com link.
+- **Valores impossíveis:** valores acima de R$ 100 bilhões, ou acima de R$ 10 bilhões cujos dígitos repetem o número do processo, são tratados como erro de digitação no PNCP: ficam fora de todas as somas do site (painel e busca), aparecem listados à parte e a página do contrato exibe um aviso.
+- **Notas de empenho de contratos:** uma nota de empenho com o mesmo processo e o mesmo fornecedor de um contrato da base costuma ser o empenho desse contrato. Ela é contada, mas o valor não é somado de novo. Em dezembro de 2026 eram 7 notas nessa situação.
 - O painel é descritivo. Nenhum ranking indica irregularidade.
 
 ## Cruzamento com o SOF (pagamentos)

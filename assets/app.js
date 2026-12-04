@@ -165,6 +165,25 @@
     future: ['A iniciar', 'Início de vigência no futuro'],
     unknown: ['Datas incompletas', 'O registro não informa início e fim da vigência'],
   };
+  // A value that cannot be a contract value: above the city's whole annual budget, or the process number
+  // typed into the value field (seen in PNCP: R$ 6 trillion for a lecture whose process is 6025.2025/0017855-2).
+  function implausible(r) {
+    const v = r._v;
+    if (typeof v !== 'number' || v < 1e10) return false;
+    return v >= 1e11 || digits(r.processo).startsWith(String(Math.trunc(v)).slice(0, 10));
+  }
+  const isNote = r => /empenho/i.test(r.tipo || '');
+  // Followed companies: remember which contracts were seen and when, to flag new and changed ones.
+  const changedAt = r => [r.atualizacao_global, r.atualizacao, r.detalhes_em].filter(Boolean).sort().pop() || '';
+  function markSeen(w, rows) {
+    w.ids = rows.map(r => r.id);
+    w.visto_em = rows.map(changedAt).sort().pop() || '';
+    delete w.visto;
+    return w;
+  }
+  // Value that enters every sum of the site (search totals, panel): the same rule everywhere.
+  const summable = r => (typeof r._v === 'number' && r._v > 0 && !r._x ? r._v : 0);
+  const yearOf = (r, kind) => (kind === 'ass' ? (r.assinatura || r.publicacao || '') : (r.publicacao || '')).slice(0, 4);
   function currentValue(r) {
     let v = r.valor_global;
     for (const t of r.termos || []) if (typeof t.valor_global === 'number') v = t.valor_global;
@@ -227,16 +246,30 @@
       };
       r._v = currentValue(r);
       r._s = state(r);
+      r._x = implausible(r) ? 'implausivel' : '';
+    }
+    // A commitment note with the same process and supplier as a contract of the base is usually that
+    // contract's own commitment: counted, but its value is not summed twice.
+    const contractKeys = new Set();
+    for (const r of data.registros) if (!isNote(r) && r.cnpj && digits(r.processo)) contractKeys.add(digits(r.processo) + '|' + r.cnpj);
+    for (const r of data.registros) {
+      if (!r._x && isNote(r) && r.cnpj && contractKeys.has(digits(r.processo) + '|' + r.cnpj)) r._x = 'empenho_do_contrato';
     }
     return data;
   }
 
   // ------------------------------------------------------------------ search
+  const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas', 'para', 'por', 'com', 'e', 'a', 'o', 'as', 'os', 'ao', 'um', 'uma']);
   function parseQuery(raw) {
     const q = norm(raw);
     const tokens = q ? q.split(' ').filter(t => t.length > 1 || /\d/.test(t)) : [];
-    const groups = GROUPS.filter(([trig]) => trig.some(t => pad(q).includes(pad(t)))).map(([, terms]) => terms);
-    return { raw, q, qd: digits(raw), tokens, groups, expanded: [...new Set(groups.flat())] };
+    const hit = GROUPS.filter(([trig]) => trig.some(t => pad(q).includes(pad(t))));
+    const groups = hit.map(([, terms]) => terms);
+    // Words that triggered a group are answered by the group; every other word stays mandatory
+    // ("asfalto pinheiros" = any paving term AND "pinheiros").
+    const covered = new Set(hit.flatMap(([trig]) => trig.filter(t => pad(q).includes(pad(t))).flatMap(t => t.split(' '))));
+    const rest = tokens.filter(t => !covered.has(t) && !STOP.has(t));
+    return { raw, q, qd: digits(raw), tokens, groups, rest, expanded: [...new Set(groups.flat())] };
   }
   function score(r, P, mode) {
     const I = r._i;
@@ -251,28 +284,43 @@
     if (P.q && hay.includes(pad(P.q))) s = Math.max(s, 40 + (I.obj.includes(pad(P.q)) ? 5 : 0));
     if (P.tokens.length && P.tokens.every(t => hay.includes(pad(t)) || (t.length >= 4 && hay.includes(' ' + t)))) s = Math.max(s, 20 + P.tokens.length);
     if (P.groups.length && (mode === 'all' || mode === 'objeto' || mode === 'local')) {
-      const hits = P.expanded.filter(t => I.obj.includes(pad(t)));
-      if (hits.length) { if (!s) why = hits; s = Math.max(s, 8 + Math.min(hits.length, 6)); }
+      const has = t => hay.includes(pad(t)) || (t.length >= 4 && hay.includes(' ' + t));
+      const perGroup = P.groups.map(g => g.filter(t => I.obj.includes(pad(t))));
+      if (perGroup.every(h => h.length) && P.rest.every(has)) {
+        const hits = [...new Set(perGroup.flat())];
+        if (!s) why = hits;
+        s = Math.max(s, 8 + Math.min(hits.length, 6));
+      }
     }
     return [s, why];
   }
   function runSearch(p) {
-    const P = parseQuery(p.q || '');
+    let P = parseQuery(p.q || '');
     const mode = FIELDS[p.m] ? p.m : 'all';
-    let out = [];
-    for (const r of DB.registros) {
-      if (p.o && r.orgao_cnpj !== p.o) continue;
-      if (p.v && r._s !== p.v) continue;
-      if (p.a && (r.publicacao || '').slice(0, 4) !== p.a) continue;
-      if (!P.q && !P.qd) { out.push({ r, s: 1 }); continue; }
-      const [s, why] = score(r, P, mode);
-      if (s) out.push({ r, s, why });
+    const scan = Q => {
+      const found = [];
+      for (const r of DB.registros) {
+        if (p.o && r.orgao_cnpj !== p.o) continue;
+        if (p.v && r._s !== p.v) continue;
+        if (p.a && yearOf(r, p.d) !== p.a) continue;
+        if (!Q.q && !Q.qd) { found.push({ r, s: 1 }); continue; }
+        const [s, why] = score(r, Q, mode);
+        if (s) found.push({ r, s, why });
+      }
+      return found;
+    };
+    let out = scan(P);
+    if (!out.length && P.groups.length && P.rest.length) {
+      // Nothing has every word: show the subject alone, and say which words were dropped.
+      const relaxed = Object.assign({}, P, { rest: [], tokens: [] });
+      out = scan(relaxed);
+      P = Object.assign({}, P, { dropped: P.rest });
     }
     const byDate = (a, b) => (b.r.publicacao || '').localeCompare(a.r.publicacao || '');
     const sorters = {
       rel: (a, b) => b.s - a.s || byDate(a, b),
       rec: byDate,
-      maior: (a, b) => (b.r._v ?? -1) - (a.r._v ?? -1),
+      maior: (a, b) => (b.r._x === 'implausivel' ? -2 : b.r._v ?? -1) - (a.r._x === 'implausivel' ? -2 : a.r._v ?? -1),
       menor: (a, b) => (a.r._v ?? Infinity) - (b.r._v ?? Infinity),
       fim: (a, b) => (endOf(a.r) || '9999').localeCompare(endOf(b.r) || '9999'),
     };
@@ -296,7 +344,7 @@
         h('div', null, badge(r), r.termos?.length ? h('span', { class: 'tag', text: r.termos.length + (r.termos.length > 1 ? ' termos' : ' termo') }) : null,
           r.modalidade ? h('span', { class: 'tag', text: r.modalidade }) : null),
         h('div', { class: 'value' }, h('strong', { text: brlShort(r._v) }),
-          h('small', { text: addVal ? 'valor atualizado' : 'valor global' }))),
+          h('small', { text: r._x === 'implausivel' ? 'valor impossível no PNCP' : addVal ? 'valor atualizado' : 'valor global' }))),
       h('h3', { class: 'clamp' }, link),
       h('p', { class: 'meta' }, h('b', { text: r.fornecedor || 'Fornecedor não informado' }), r.cnpj ? ' · CNPJ ' + fmtCNPJ(r.cnpj) : ''),
       h('p', { class: 'meta', text: [orgName(r), r.unidade].filter(Boolean).join(' · ') }),
@@ -315,7 +363,7 @@
     const outage = (DB.avisos || []).some(a => /PNCP/.test(a));
     if (outage) {
       return h('div', { class: 'notice' }, h('b', { text: 'Atualização incompleta. ' }),
-        `Na última tentativa (${when}), o PNCP não respondeu a todas as consultas. A base tem ${DB.total.toLocaleString('pt-BR')} contratos e as publicações mais recentes podem ainda não aparecer; a próxima coleta tenta de novo automaticamente.`);
+        `Na última tentativa (${when}), o PNCP não respondeu a todas as consultas. A base tem ${DB.total.toLocaleString('pt-BR')} contratos e as publicações mais recentes podem ainda não aparecer; a próxima coleta tenta de novo.`);
     }
     return h('div', { class: 'notice info' },
       `Base atualizada em ${when}: ${DB.total.toLocaleString('pt-BR')} contratos de ${Object.keys(DB.orgaos || {}).length} órgãos municipais, publicados no PNCP desde ${dateBR(DB.periodo?.inicio)}. `,
@@ -325,7 +373,8 @@
   function readParams() {
     const qs = location.hash.split('?')[1] || '';
     const u = new URLSearchParams(qs);
-    return { q: u.get('q') || '', m: u.get('m') || 'all', v: u.get('v') || '', o: u.get('o') || '', a: u.get('a') || '', s: u.get('s') || '' };
+    return { q: u.get('q') || '', m: u.get('m') || 'all', v: u.get('v') || '', o: u.get('o') || '', a: u.get('a') || '',
+      d: u.get('d') === 'ass' ? 'ass' : '', s: u.get('s') || '' };
   }
   function writeParams(p) {
     const u = new URLSearchParams();
@@ -348,13 +397,14 @@
     const counts = {};
     for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
     const orgOpts = [['', 'Todos os órgãos'], ...Object.keys(counts).map(c => [c, `${(DB.orgaos?.[c] || c)} (${counts[c]})`]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
-    const years = [...new Set(DB.registros.map(r => (r.publicacao || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+    const years = [...new Set(DB.registros.flatMap(r => [yearOf(r, ''), yearOf(r, 'ass')]).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
     const filters = h('details', { class: 'filters', open: !!(p.v || p.o || p.a || p.s) },
       h('summary', { text: 'Filtros e ordenação' }),
       h('div', { class: 'fgrid' },
         sel('v', 'Vigência', [['', 'Todas'], ['active', 'Vigentes'], ['ended', 'Prazo encerrado'], ['future', 'A iniciar'], ['unknown', 'Datas incompletas']], p.v),
         sel('o', 'Órgão', orgOpts, p.o),
-        sel('a', 'Ano de publicação', [['', 'Todos'], ...years.map(y => [y, y])], p.a),
+        sel('a', 'Ano', [['', 'Todos'], ...years.map(y => [y, y])], p.a),
+        sel('d', 'O ano se refere à', [['', 'publicação no PNCP'], ['ass', 'assinatura do contrato']], p.d),
         sel('s', 'Ordenar', [['', 'Relevância'], ['rec', 'Mais recentes'], ['maior', 'Maior valor'], ['menor', 'Menor valor'], ['fim', 'Vencem primeiro']], p.s)));
     const form = h('form', { class: 'search', role: 'search' }, modes,
       h('div', { class: 'qrow' }, input, h('button', { class: 'btn primary', type: 'submit', text: 'Pesquisar contratos' })),
@@ -362,6 +412,7 @@
 
     const stats = h('div', { class: 'stats', 'aria-live': 'polite' });
     const expanded = h('p', { class: 'expanded' });
+    const droppedBox = h('div');
     const list = h('div', { id: 'results' });
     const more = h('button', { class: 'btn', id: 'more', type: 'button', text: 'Ver mais resultados', hidden: true });
     const heading = h('h2', { text: 'Contratos' });
@@ -379,23 +430,33 @@
         } })))));
 
     app.replaceChildren(hero, panoramaStrip(), coverageNotice(), watchBox, stats,
-      h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, shareBtn, csvBtn)), expanded, list, more);
+      h('div', { class: 'toolbar' }, heading, h('div', { class: 'actions' }, shareBtn, csvBtn)), droppedBox, expanded, list, more);
 
     function params() {
       const f = form.elements;
-      return { q: input.value.trim(), m: f.m.value, v: f.v.value, o: f.o.value, a: f.a.value, s: f.s.value };
+      return { q: input.value.trim(), m: f.m.value, v: f.v.value, o: f.o.value, a: f.a.value, d: f.d.value, s: f.s.value };
     }
     function renderWatch() {
       const watch = store.get('fsp.watch', []);
       watchBox.replaceChildren();
       if (!watch.length) return;
       const chips = watch.map(w => {
-        const n = DB.registros.filter(r => r._i.cnpjs.includes(w.cnpj)).length;
-        const novos = Math.max(0, n - (w.visto || 0));
+        const mine = DB.registros.filter(r => r._i.cnpjs.includes(w.cnpj));
+        const n = mine.length;
+        let novos, mudados = 0;
+        if (Array.isArray(w.ids)) {  // contracts seen, by id: new ones and ones changed since the last look
+          const seen = new Set(w.ids);
+          novos = mine.filter(r => !seen.has(r.id)).length;
+          mudados = mine.filter(r => seen.has(r.id) && changedAt(r) > (w.visto_em || '')).length;
+        } else {
+          novos = Math.max(0, n - (w.visto || 0));  // lists saved before ids were kept
+        }
         return h('button', { type: 'button', class: 'btn small', onclick: () => {
           form.elements.m.value = 'fornecedor'; input.value = fmtCNPJ(w.cnpj); update(true);
-          w.visto = n; store.set('fsp.watch', watch); renderWatch();
-        } }, `${shorten(w.nome || fmtCNPJ(w.cnpj), 40)} · ${n}`, novos ? h('span', { class: 'badge st-future', text: `+${novos} novo${novos > 1 ? 's' : ''}` }) : null);
+          markSeen(w, mine); store.set('fsp.watch', watch); renderWatch();
+        } }, `${shorten(w.nome || fmtCNPJ(w.cnpj), 40)} · ${n}`,
+          novos ? h('span', { class: 'badge st-future', text: `+${novos} novo${novos > 1 ? 's' : ''}` }) : null,
+          mudados ? h('span', { class: 'badge st-future', text: `${mudados} alterado${mudados > 1 ? 's' : ''}` }) : null);
       });
       watchBox.append(h('div', { class: 'notice info' }, h('b', { text: 'Empresas que você acompanha neste navegador: ' }), h('div', { class: 'chips' }, chips)));
     }
@@ -409,16 +470,22 @@
         : p.m === 'objeto' || p.m === 'all' ? 'A busca por finalidade inclui termos relacionados (ex.: “enchentes” também procura drenagem e galerias pluviais).' : '';
       const active = items.filter(x => x.r._s === 'active').length;
       const valued = items.filter(x => typeof x.r._v === 'number');
-      const total = valued.reduce((a, x) => a + x.r._v, 0);
+      const total = items.reduce((a, x) => a + summable(x.r), 0);
+      const odd = items.filter(x => x.r._x === 'implausivel').length;
       stats.replaceChildren(
         h('div', { class: 'stat' }, h('small', { text: 'Contratos encontrados' }), h('strong', { text: items.length.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Vigentes pelo prazo publicado' }), h('strong', { text: active.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Soma dos valores contratados' }), h('strong', { text: valued.length ? brlShort(total) : '—' }),
           h('em', { text: (() => { const paid = items.filter(x => sofOk(x.r)); return paid.length
             ? `pago até agora: ${brlShort(paid.reduce((a, x) => a + x.r.sof.pago, 0))}, em ${paid.length.toLocaleString('pt-BR')} de ${items.length.toLocaleString('pt-BR')} contrato${items.length > 1 ? 's' : ''} já cruzado${items.length > 1 ? 's' : ''} com o SOF`
-            : `${valued.length} de ${items.length} com valor · não é valor pago`; })() })));
+            : `${valued.length} de ${items.length} com valor · não é valor pago${odd ? ` · ${odd} com valor impossível no PNCP, fora da soma` : ''}`; })() })));
       heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
       expanded.replaceChildren();
+      droppedBox.replaceChildren();
+      if (P.dropped && items.length) {
+        droppedBox.append(h('div', { class: 'notice', role: 'note' }, 'Nenhum contrato traz também ', h('b', { text: '“' + P.dropped.join(' ') + '”' }),
+          '. Mostramos os contratos do assunto pesquisado sem essa palavra. A base não tem localização: bairros e regiões só aparecem quando estão escritos no contrato.'));
+      }
       if (P.groups.length && p.m !== 'numero' && p.m !== 'fornecedor') {
         expanded.append('Também procuramos por: ', h('b', { text: P.expanded.slice(0, 12).join(', ') }));
       }
@@ -541,10 +608,10 @@
       const list = store.get('fsp.watch', []);
       const i = list.findIndex(w => w.cnpj === r.cnpj);
       if (i >= 0) list.splice(i, 1);
-      else list.push({ cnpj: r.cnpj, nome: r.fornecedor, visto: DB.registros.filter(x => x._i.cnpjs.includes(r.cnpj)).length });
+      else list.push(markSeen({ cnpj: r.cnpj, nome: r.fornecedor }, DB.registros.filter(x => x._i.cnpjs.includes(r.cnpj))));
       store.set('fsp.watch', list);
       watchBtn.textContent = i >= 0 ? 'Acompanhar esta empresa' : 'Deixar de acompanhar a empresa';
-      toast(i >= 0 ? 'Empresa removida' : 'Empresa adicionada. Novos contratos aparecem destacados na busca.');
+      toast(i >= 0 ? 'Empresa removida' : 'Empresa adicionada. Contratos novos ou alterados aparecem destacados na busca.');
     } }) : null;
     const sameSupplier = r.cnpj ? DB.registros.filter(x => x._i.cnpjs.includes(r.cnpj)).length : 0;
 
@@ -570,6 +637,7 @@
       h('div', null, badge(r), r.tipo ? h('span', { class: 'tag', text: r.tipo }) : null, r.categoria ? h('span', { class: 'tag', text: r.categoria }) : null),
       h('h1', { tabindex: '-1', text: shorten(title, 220) }),
       h('p', { class: 'sub', text: `Contrato nº ${r.numero || '—'} · ${orgName(r)}${r.unidade ? ' · ' + r.unidade : ''}` }),
+      r._x === 'implausivel' ? h('div', { class: 'notice', role: 'note', text: 'Valor impossível no PNCP: provavelmente o órgão digitou outro número (por exemplo, o do processo) no campo de valor. Este contrato fica fora de todas as somas do site; confira o valor no documento oficial.' }) : null,
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi' }, h('small', { text: 'Valor global original' }), h('strong', { text: brlShort(original) }), h('em', { text: brl(original) })),
         h('div', { class: 'kpi' }, h('small', { text: 'Valor atualizado' }), h('strong', { text: brlShort(atual) }),
@@ -725,31 +793,25 @@
 
   // ------------------------------------------------------------------ panel (descriptive overview)
   const isSub = name => /subprefeitura|prefeitura regional/i.test(name || '') && !/secretaria/i.test(name || '');
-  // A value that cannot be a contract value: above the city's whole annual budget, or the process number
-  // typed into the value field (seen in PNCP: R$ 6 trillion for a lecture whose process is 6025.2025/0017855-2).
-  function implausible(r) {
-    const v = r._v;
-    if (typeof v !== 'number' || v < 1e10) return false;
-    return v >= 1e11 || digits(r.processo).startsWith(String(Math.trunc(v)).slice(0, 10));
-  }
   const fmtInt = n => n.toLocaleString('pt-BR');
   const pctOf = (v, total) => total > 0 ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
 
   function panelStats(rows) {
     const s = { n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
-      pf: { n: 0, v: 0 }, flagged: [], top: [] };
+      pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0 };
     const add = (map, key, v, extra) => {
       const e = map.get(key) || Object.assign({ n: 0, v: 0 }, extra);
       e.n += 1; e.v += v; map.set(key, e);
     };
     for (const r of rows) {
-      if (implausible(r)) { s.flagged.push(r); continue; }
-      const v = typeof r._v === 'number' && r._v > 0 ? r._v : 0;
+      if (r._x === 'implausivel') { s.flagged.push(r); continue; }
+      if (r._x === 'empenho_do_contrato') s.repeated += 1;
+      const v = summable(r);
       s.n += 1; s.total += v;
       add(s.orgs, r.orgao_cnpj, v, { name: orgName(r) });
-      add(s.years, (r.assinatura || r.publicacao || '').slice(0, 4) || '?', v);
+      add(s.years, yearOf(r, 'ass') || '?', v);
       add(s.cats, r.categoria || 'Não informada', v);
-      add(s.kinds, /empenho/i.test(r.tipo || '') ? 'Nota de empenho' : 'Contrato', v);
+      add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', v);
       if (r.cnpj && r.cnpj.length === 14) add(s.sups, r.cnpj, v, { name: r.fornecedor || fmtCNPJ(r.cnpj) });
       else { s.pf.n += 1; s.pf.v += v; }
       if (v) s.top.push(r);
@@ -822,12 +884,19 @@
   function panelView() {
     document.title = 'Painel · Fiscaliza SP';
     const u = new URLSearchParams(location.hash.split('?')[1] || '');
-    const years = [...new Set(DB.registros.map(r => (r.assinatura || r.publicacao || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+    const years = [...new Set(DB.registros.map(r => yearOf(r, 'ass')).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
     const year = years.includes(u.get('a')) ? u.get('a') : '';
     const counts = {};
     for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
     const org = counts[u.get('o')] ? u.get('o') : '';
-    const rows = DB.registros.filter(r => (!year || (r.assinatura || r.publicacao || '').startsWith(year)) && (!org || r.orgao_cnpj === org));
+    const rows = DB.registros.filter(r => (!year || yearOf(r, 'ass') === year) && (!org || r.orgao_cnpj === org));
+    // Links to the search keep the panel's filters (same year, counted by signature date, and same body).
+    const keep = (extra = {}) => {
+      const q = new URLSearchParams(extra);
+      if (year) { q.set('a', year); q.set('d', 'ass'); }
+      if (org && !q.has('o')) q.set('o', org);
+      return '#/busca?' + q;
+    };
     const s = panelStats(rows);
 
     const option = (v, t, cur) => { const o = h('option', { value: v, text: t }); if (v === cur) o.selected = true; return o; };
@@ -844,15 +913,15 @@
 
     const section = (title, intro, ...body) => h('section', { class: 'section' }, h('h2', { text: title }), intro ? h('p', { class: 'meta', text: intro }) : null, ...body);
     const orgItems = [...s.orgs.entries()].sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
-      label: e.name, value: e.v, text: brlShort(e.v), href: '#/busca?m=local&q=' + c,
+      label: e.name, value: e.v, text: brlShort(e.v), href: keep({ o: c }),
       tipLines: [`${fmtInt(e.n)} contratos · ${pctOf(e.v, s.total)} do total`] }));
     const subItems = [...s.orgs.entries()].filter(([, e]) => isSub(e.name)).sort((a, b) => b[1].v - a[1].v).map(([c, e]) => ({
-      label: e.name.replace(/^Subprefeitura\s+/i, ''), value: e.v, text: brlShort(e.v), href: '#/busca?m=local&q=' + c,
+      label: e.name.replace(/^Subprefeitura\s+/i, ''), value: e.v, text: brlShort(e.v), href: keep({ o: c }),
       tipLines: [`${fmtInt(e.n)} contratos`] }));
     const supEntries = [...s.sups.entries()];
     const supItems = by => supEntries.slice().sort((a, b) => by === 'n' ? b[1].n - a[1].n || b[1].v - a[1].v : b[1].v - a[1].v)
       .map(([c, e]) => ({ label: e.name, sub: 'CNPJ ' + fmtCNPJ(c), value: by === 'n' ? e.n : e.v,
-        text: by === 'n' ? `${fmtInt(e.n)} contrato${e.n > 1 ? 's' : ''}` : brlShort(e.v), href: '#/busca?m=fornecedor&q=' + c,
+        text: by === 'n' ? `${fmtInt(e.n)} contrato${e.n > 1 ? 's' : ''}` : brlShort(e.v), href: keep({ m: 'fornecedor', q: c }),
         tipLines: [by === 'n' ? `${brl(e.v)} contratados` : `${fmtInt(e.n)} contrato${e.n > 1 ? 's' : ''}`, `${pctOf(e.v, s.total)} do valor total`] }));
     const supBox = h('div');
     const toggle = h('div', { class: 'seg-toggle', role: 'group', 'aria-label': 'Ordenar empresas' });
@@ -893,6 +962,7 @@
         s.top.length ? h('ul', { class: 'list' }, s.top.map(r => miniRow(r, brlShort(r._v), `assinado em ${dateBR(r.assinatura)}`))) : h('p', { class: 'meta', text: 'Nenhum contrato com estes filtros.' })),
       h('div', { class: 'panel-notes' },
         s.pf.n ? h('p', null, h('b', { text: 'Pessoas físicas: ' }), `${fmtInt(s.pf.n)} contratos, somando ${brlShort(s.pf.v)}, foram firmados com pessoas físicas. Eles entram nos totais, mas nome e CPF não são publicados neste site, por respeito à LGPD.`) : null,
+        s.repeated ? h('p', null, h('b', { text: 'Notas de empenho de contratos: ' }), `${fmtInt(s.repeated)} nota${s.repeated > 1 ? 's' : ''} de empenho ${s.repeated > 1 ? 'têm' : 'tem'} o mesmo processo e o mesmo fornecedor de um contrato da base. Elas entram na contagem, mas o valor não é somado de novo.`) : null,
         s.flagged.length ? h('p', null, h('b', { text: 'Fora das somas: ' }), `${s.flagged.length === 1 ? '1 contrato tem' : fmtInt(s.flagged.length) + ' contratos têm'} valor impossível no PNCP (por exemplo, o número do processo digitado no campo de valor). `,
           ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,
         h('p', null, h('b', { text: 'Como ler: ' }), 'este painel é descritivo e não aponta irregularidades. Mostra o valor contratado registrado no PNCP, que pode mudar com aditivos, rescisões ou correções do órgão. Contratos não publicados no PNCP não aparecem. Os valores efetivamente pagos (SOF) entram quando a validação terminar. ', h('a', { href: '#/sobre', text: 'Saiba mais sobre a cobertura' }), '.'))));
