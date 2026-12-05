@@ -83,6 +83,7 @@ class Api:
         self.clock = clock
         self.requests = 0
         self.consecutive_failures = 0
+        self.errors: dict = {}  # failed attempts by kind ('504', 'timeout', 'rede', ...), retries included
 
     def out_of_time(self) -> bool:
         return self.deadline is not None and self.clock() >= self.deadline
@@ -114,19 +115,26 @@ class Api:
                 if exc.code in (204, 404):
                     self.consecutive_failures = 0
                     return None
+                self._count(str(exc.code))
                 if exc.code not in (429, 500, 502, 503, 504):
                     raise
                 last_error = exc
                 retry_after = exc.headers.get("Retry-After") if exc.headers else None
                 wait = min(float(retry_after), 60) if retry_after and retry_after.isdigit() else 3 * (attempt + 1)
             except (OSError, ValueError) as exc:
+                self._count("timeout" if isinstance(exc, TimeoutError) or "timed out" in str(exc)
+                            else "json" if isinstance(exc, ValueError) else "rede")
                 last_error = exc
                 wait = 3 * (attempt + 1)
             if attempt + 1 < self.attempts:
                 log(f"  tentativa {attempt + 1} falhou ({last_error}); nova tentativa em {wait:.0f}s")
                 self.sleep(wait)
         self.consecutive_failures += 1
+        self._count("falha_final")
         raise RuntimeError(f"Falha ao consultar {url}: {last_error}")
+
+    def _count(self, kind: str):
+        self.errors[kind] = self.errors.get(kind, 0) + 1
 
 
 # --------------------------------------------------------------------------- normalization
@@ -482,7 +490,7 @@ def run_plan(plan, orgs, api: Api, stats: dict, failed: list, window_days: int =
             stats["ignorados"] += local_stats["ignorados"]
             failed.extend(local_failed)
             if unavailable:
-                api.unavailable = True
+                api.consecutive_failures = max(api.consecutive_failures, 4)  # 'unavailable' is derived from it
             yield rows
 
 def is_sp_municipal_executive(x: dict) -> bool:
@@ -546,11 +554,124 @@ def stale_active(r: dict, today: dt.date) -> bool:
     return (today - dt.date.fromisoformat(r["detalhes_em"])).days >= ROTATION_DAYS
 
 
-def detail_queue(records, today: dt.date) -> list:
-    never = sort_records([r for r in records if needs_details(r)])
+PRIORITY_FILE = ROOT / "detalhes_prioritarios.json"
+PRIORITY_GROUPS = ("lista", "vigente", "ano_atual", "ano_anterior", "dois_anos_antes", "demais")
+
+
+def priority_ids(path: Path | None = None) -> set:
+    try:
+        doc = json.loads((path or PRIORITY_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return set()
+    return set(doc.get("ids") or [])
+
+
+def plausible_value(r: dict) -> float:
+    """valor_global for ordering; values the site treats as typing errors (see assets/app.js) count as 0."""
+    v = r.get("valor_global")
+    if not isinstance(v, (int, float)) or v < 0:
+        return 0.0
+    if v >= 1e11 or (v >= 1e10 and digits(r.get("processo")).startswith(str(int(v))[:10])):
+        return 0.0
+    return float(v)
+
+
+def detail_group(r: dict, today: dt.date, focus=()) -> str:
+    if r.get("id") in focus:
+        return "lista"
+    t = today.isoformat()
+    if r.get("inicio") and r["inicio"] <= t <= contract_end(r):
+        return "vigente"
+    year = (r.get("publicacao") or "")[:4]
+    for offset, name in enumerate(("ano_atual", "ano_anterior", "dois_anos_antes")):
+        if year == str(today.year - offset):
+            return name
+    return "demais"
+
+
+def detail_queue(records, today: dt.date, focus=()) -> list:
+    """Records still without details, by priority (listed ids, in-force contracts, then publication year from
+    the current one back) and, inside each group, by plausible contracted value; then running contracts due
+    for a re-read. The order is deterministic, so an interrupted run resumes with the next records."""
+    rank = {g: i for i, g in enumerate(PRIORITY_GROUPS)}
+    never = sorted((r for r in records if needs_details(r)),
+                   key=lambda r: (rank[detail_group(r, today, focus)], -plausible_value(r), r.get("id", "")))
     rotate = sorted((r for r in records if not needs_details(r) and stale_active(r, today)),
                     key=lambda r: r["detalhes_em"])
     return never + rotate
+
+
+def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=(), workers: int = 1,
+                delay: float = 0.3, timeout: float = 30, fetch=None, clock=time.monotonic) -> dict:
+    """Fetch details for the queue (in order) into merged; returns the run's measurements.
+
+    With workers > 1 each worker has its own client sharing the deadline, like run_plan."""
+    import threading
+    fetch = fetch or fetch_details
+    lock = threading.Lock()
+    items = iter(queue)
+    m = {"fila_inicial": len(queue), "processados": 0, "com_sucesso": 0, "falhas": 0, "interrompidos": 0,
+         "com_arquivos": 0, "arquivos": 0, "com_termos": 0, "termos": 0, "registro_alterado": 0,
+         "por_prioridade": {}, "requisicoes": 0, "erros_por_tipo": {}}
+    started = clock()
+
+    def work(client):
+        while True:
+            with lock:
+                r = next(items, None)
+            if r is None or client.out_of_time() or client.unavailable:
+                return
+            try:
+                new = fetch(client, r, when)
+            except OutOfTime:
+                with lock:
+                    m["interrompidos"] += 1
+                return
+            except Exception as exc:
+                log(f"  detalhes indisponíveis para {r['id']}: {exc}")
+                with lock:
+                    m["processados"] += 1
+                    m["falhas"] += 1
+                continue
+            with lock:
+                merged[r["id"]] = new
+                m["processados"] += 1
+                m["com_sucesso"] += 1
+                g = detail_group(r, today, focus)
+                m["por_prioridade"][g] = m["por_prioridade"].get(g, 0) + 1
+                files, terms = len(new.get("arquivos") or []), len(new.get("termos") or [])
+                m["com_arquivos"] += bool(files)
+                m["arquivos"] += files
+                m["com_termos"] += bool(terms)
+                m["termos"] += terms
+                if any(new.get(k) != r.get(k) for k in ("numero", "valor_global", "fim", "fornecedor", "objeto")):
+                    m["registro_alterado"] += 1
+                if m["processados"] % 100 == 0:
+                    log(f"detalhes: {m['processados']}/{len(queue)}")
+
+    if workers <= 1:
+        requests_before, errors_before = api.requests, dict(getattr(api, "errors", {}))
+        work(api)
+        m["requisicoes"] = api.requests - requests_before
+        m["erros_por_tipo"] = {k: v - errors_before.get(k, 0) for k, v in getattr(api, "errors", {}).items()
+                               if v - errors_before.get(k, 0)}
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        clients = [Api(delay=delay, timeout=timeout, deadline=api.deadline) for _ in range(workers)]
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(work, clients))
+        if any(c.unavailable for c in clients):
+            api.consecutive_failures = max(api.consecutive_failures, 4)
+        for c in clients:
+            m["requisicoes"] += c.requests
+            for k, v in c.errors.items():
+                m["erros_por_tipo"][k] = m["erros_por_tipo"].get(k, 0) + v
+    m["nao_processados"] = len(queue) - m["processados"]
+    seconds = max(clock() - started, 1e-9)
+    m["segundos"] = round(seconds, 1)
+    m["por_minuto"] = round(m["processados"] * 60 / seconds, 1)
+    m["paralelo"] = max(workers, 1)
+    return m
 
 
 def fetch_details(api: Api, record: dict, when: str) -> dict:
@@ -683,9 +804,13 @@ def write_atomic(path: Path, content: str):
     tmp.replace(path)
 
 
+KEPT_META = ("detalhes_execucao",)
+
+
 def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: dict,
                   site_url: str, errors: list, generated: dt.datetime | None = None,
-                  pending_windows: list | None = None, sof_policy: list | None = None):
+                  pending_windows: list | None = None, sof_policy: list | None = None,
+                  extra_meta: dict | None = None):
     generated = generated or dt.datetime.now(dt.timezone.utc)
     if sof_policy is None:
         status = sof_policy_status()
@@ -731,7 +856,16 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
         "janelas_pendentes": pending_windows or [],
         "erros": errors,
+        **{k: v for k, v in (extra_meta or {}).items() if v is not None},
     }
+    if extra_meta is None:  # a later step (pagamentos.py) rewrites the outputs: keep the collector's measurements
+        try:
+            previous = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+        for k in KEPT_META:
+            if k in previous:
+                meta[k] = previous[k]
     write_atomic(out_dir / "contratos.json",
                  json.dumps(dataset, ensure_ascii=False, separators=(",", ":")))
     write_atomic(out_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
@@ -1012,25 +1146,20 @@ def main(argv=None, api: Api | None = None) -> int:
         errors.append(f"{len(failed)} janela(s) de publicação pendentes; serão repetidas na próxima execução")
 
     merged = merge(base, fresh)
-    pending = detail_queue(merged.values(), today_sp())[: max(a.max_detalhes, 0)]
+    focus = priority_ids()
+    pending = detail_queue(merged.values(), today_sp(), focus)[: max(a.max_detalhes, 0)]
     when = today_sp().isoformat()
-    for i, r in enumerate(pending, 1):
-        if api.out_of_time() or api.unavailable:
-            log(f"detalhes interrompidos após {i - 1} contratos (tempo esgotado ou PNCP indisponível)")
-            break
-        try:
-            merged[r["id"]] = fetch_details(api, r, when)
-        except Exception as exc:
-            log(f"  detalhes indisponíveis para {r['id']}: {exc}")
-        if i % 50 == 0:
-            log(f"detalhes: {i}/{len(pending)}")
+    detail_run = run_details(pending, merged, api, when, today_sp(), focus,
+                             workers=1 if injected else a.paralelo, delay=a.atraso, timeout=a.timeout)
+    detail_run["em"] = when
+    log("detalhes:", json.dumps(detail_run, ensure_ascii=False))
 
     previous_start = (existing.get("periodo") or {}).get("inicio") if base else None
     period = {"inicio": min(filter(None, [previous_start, start.isoformat()])), "fim": end.isoformat()}
     if stats["ignorados"]:
         errors.append(f"{stats['ignorados']} registros ignorados por identificador ou órgão inesperado")
     meta = write_outputs(a.saida, list(merged.values()), orgs, "pncp", period, site_url, errors,
-                         pending_windows=failed)
+                         pending_windows=failed, extra_meta={"detalhes_execucao": detail_run})
     log(f"Concluído: {meta['total']} contratos, {meta['detalhes_pendentes']} com detalhes pendentes, "
         f"{api.requests} requisições, {len(errors)} avisos.")
     return 0

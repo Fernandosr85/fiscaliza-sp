@@ -100,3 +100,7 @@ Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `pyth
 ## Unidades compradoras sem regra
 
 O `meta.json` lista em `unidades_sem_regra` as unidades compradoras que ainda não estão em [`coletor/unidades.json`](../coletor/unidades.json); os registros delas ficam com o CNPJ da publicação (`atribuicao: cnpj`). Para incluir uma unidade: confira no PNCP a que órgão ela pertence, acrescente a entrada com o nome normalizado (veja `coletor/atribuicao.normalize_unit`) e o CNPJ de um órgão de `coletor/orgaos.json`, e rode os testes. Unidades que não se ligam a um único órgão recebem `"orgao": null`. Nunca use correspondência aproximada.
+
+## Coleta de detalhes
+
+Os detalhes (aditivos, documentos, modalidade) seguem a fila descrita em [`METODOLOGIA.md`](METODOLOGIA.md). Para colocar registros na frente, liste os ids em `coletor/detalhes_prioritarios.json`. Numa execução manual, `max_detalhes` limita quantos registros entram na fila e `paralelo` vale também para os detalhes (cada linha de execução tem seu próprio cliente e todas respeitam o mesmo limite de tempo). O resultado de cada execução fica em `meta.json`, chave `detalhes_execucao`: `processados`, `com_sucesso`, `falhas`, `interrompidos`, `nao_processados`, `por_minuto`, `requisicoes`, `erros_por_tipo` (tentativas que falharam, incluindo as repetidas, e `falha_final` quando as três tentativas falharam), `com_arquivos`, `arquivos`, `com_termos`, `termos`, `registro_alterado` e `por_prioridade`.
