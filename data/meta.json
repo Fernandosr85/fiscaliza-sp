@@ -1,14 +1,14 @@
 {
-  "gerado_em": "2026-12-04T22:49:56+00:00",
+  "gerado_em": "2026-12-05T04:19:50+00:00",
   "modo": "pncp",
   "periodo": {
     "inicio": "2021-01-01",
     "fim": "2026-12-04"
   },
-  "total": 24701,
+  "total": 24702,
   "orgaos_consultados": 61,
   "contratos_por_orgao": {
-    "46392114000125": 3302,
+    "46392114000125": 3303,
     "05629151000127": 61,
     "60269453000140": 201,
     "46392155000111": 91,
@@ -63,7 +63,7 @@
     "04545693000159": 9
   },
   "contratos_por_orgao_atribuido": {
-    "46392114000125": 3302,
+    "46392114000125": 3303,
     "05629151000127": 69,
     "60269453000140": 201,
     "46392155000111": 91,
@@ -120,21 +120,21 @@
     "05515743000118": 1
   },
   "atribuicao": {
-    "unidade": 24701
+    "unidade": 24702
   },
   "unidades_sem_regra": {},
-  "detalhes_pendentes": 23617,
+  "detalhes_pendentes": 22178,
   "pagamentos_sof": {
-    "consultados": 22059,
+    "consultados": 23918,
     "em_revisao": 0,
-    "forte": 8470,
-    "forte_ressalva": 249,
-    "provavel": 749,
-    "conflito": 366,
-    "ambiguo": 19,
-    "inconclusivo": 123,
-    "nao_encontrado": 321,
-    "empenho": 11762,
+    "forte": 9440,
+    "forte_ressalva": 362,
+    "provavel": 941,
+    "conflito": 413,
+    "ambiguo": 20,
+    "inconclusivo": 169,
+    "nao_encontrado": 400,
+    "empenho": 12173,
     "em_quarentena": 0,
     "classes_exibidas": [],
     "exibidos": 0,
@@ -142,5 +142,32 @@
   },
   "publicacao_mais_recente": "2026-12-04",
   "janelas_pendentes": [],
-  "erros": []
+  "erros": [],
+  "detalhes_execucao": {
+    "fila_inicial": 23618,
+    "processados": 1440,
+    "com_sucesso": 1440,
+    "falhas": 0,
+    "interrompidos": 0,
+    "com_arquivos": 1097,
+    "arquivos": 1292,
+    "com_termos": 274,
+    "termos": 743,
+    "registro_alterado": 0,
+    "por_prioridade": {
+      "lista": 14,
+      "vigente": 1426
+    },
+    "requisicoes": 5771,
+    "erros_por_tipo": {
+      "rede": 9,
+      "429": 1,
+      "502": 1
+    },
+    "nao_processados": 22178,
+    "segundos": 9704.4,
+    "por_minuto": 8.9,
+    "paralelo": 4,
+    "em": "2026-12-04"
+  }
 }
