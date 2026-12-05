@@ -123,6 +123,16 @@
     "unidade": 24702
   },
   "unidades_sem_regra": {},
+  "publicacoes_repetidas": {
+    "confirmadas": 2,
+    "inconclusivas": 4,
+    "descartadas": 1,
+    "em_revisao": [],
+    "registros_fora_da_soma": 2,
+    "valor_fora_da_soma": 1663743.6,
+    "registros_ausentes": [],
+    "candidatas_sem_revisao": 0
+  },
   "detalhes_pendentes": 22178,
   "pagamentos_sof": {
     "consultados": 23918,

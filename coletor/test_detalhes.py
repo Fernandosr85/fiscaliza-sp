@@ -80,8 +80,12 @@ class QueueTests(unittest.TestCase):
 
     def test_priority_file_lists_existing_ids(self):
         ids = collect.priority_ids()
-        self.assertEqual(len(ids), 14)
         self.assertTrue(all(collect.CONTRACT_ID.fullmatch(i) for i in ids))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "p.json"
+            path.write_text('{"ids": ["46392114000125-2-001006/2026"]}', encoding="utf-8")
+            self.assertEqual(collect.priority_ids(path), {"46392114000125-2-001006/2026"})
+            self.assertEqual(collect.priority_ids(Path(d) / "missing.json"), set())
 
 
 class RunDetailsTests(unittest.TestCase):
