@@ -24,7 +24,8 @@ O Fiscaliza SP reúne os contratos e as notas de empenho que os órgãos do Exec
 
 - **Fonte:** PNCP, onde a Lei 14.133/2021 obriga os órgãos a publicar suas contratações. Contratos fora do PNCP não aparecem.
 - **Órgãos:** todos os CNPJs do Executivo municipal encontrados no PNCP: administração direta, as 32 subprefeituras, fundos, autarquias e fundações. A lista está em [`coletor/orgaos.json`](coletor/orgaos.json) e o levantamento que a originou, em [`diagnostico/orgaos_descoberta.json`](diagnostico/orgaos_descoberta.json). As empresas municipais (CET, Cohab, Prodam, SPObras e SP Parcerias) ficam de fora até se saber onde publicam os contratos.
-- **Período:** publicações desde 2021.
+- **Período:** todas as publicações no PNCP desde 2021 foram consultadas; a mais antiga encontrada é de 2023, porque contratos firmados pela lei antiga (8.666/1993) não precisavam ir para o PNCP.
+- **Órgão de cada contrato:** atribuído pela unidade compradora informada no PNCP, porque várias subprefeituras publicam com o CNPJ de outro órgão. A tabela revisada está em [`coletor/unidades.json`](coletor/unidades.json); o CNPJ original da publicação é mantido nos dados e na página do contrato.
 - **Atualização:** coleta no PNCP pelo GitHub Actions. A coleta automática está pausada desde 02/12/2026, durante a revisão de privacidade; enquanto isso, as atualizações são disparadas manualmente.
 
 ## Valores pagos: em validação

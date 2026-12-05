@@ -267,7 +267,8 @@ footer p { margin: 4px 0; }
 table.cov { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.cov th, table.cov td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.cov th { font-size: 13px; color: var(--muted); font-weight: 600; }
-table.cov td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.cov td.num, table.cov th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.cov td.num { white-space: nowrap; }
 table.cov td a { color: var(--ink); }
 table.cov small { display: block; color: var(--muted); margin-top: 2px; }
 .cov-badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }

@@ -150,7 +150,10 @@
 
   // ------------------------------------------------------------------ data
   let DB = null;
-  const orgName = r => (DB.orgaos && DB.orgaos[r.orgao_cnpj]) || r.orgao || r.orgao_cnpj;
+  // The body that bought, from the purchasing unit named in the PNCP record (coletor/unidades.json). The
+  // publication's own CNPJ stays in r.orgao_cnpj: several subprefeituras publish under another body's CNPJ.
+  const orgOf = r => r.orgao_atribuido || r.orgao_cnpj;
+  const orgName = r => (DB.orgaos && DB.orgaos[orgOf(r)]) || r.orgao || r.orgao_cnpj;
   function endOf(r) { let e = r.fim || ''; for (const t of r.termos || []) if (t.fim && t.fim > e) e = t.fim; return e; }
   function state(r) {
     const e = endOf(r);
@@ -242,7 +245,7 @@
         cnpj: r.cnpj || '',
         cnpjs: [r.cnpj, ...termos.map(t => t.cnpj)].filter(Boolean),
         obj: pad(norm([r.objeto, r.info, r.categoria, r.modalidade, r.amparo, ...termos.map(t => t.objeto)].join(' '))),
-        plc: pad(norm([r.orgao, data.orgaos?.[r.orgao_cnpj], r.unidade, r.municipio].join(' '))),
+        plc: pad(norm([r.orgao, data.orgaos?.[r.orgao_cnpj], data.orgaos?.[r.orgao_atribuido], r.unidade, r.municipio].join(' '))),
       };
       r._v = currentValue(r);
       r._s = state(r);
@@ -278,7 +281,7 @@
       if (I.cnpjs.includes(P.qd)) s = 100;
       else if (P.qd.length < 14 && I.cnpjs.some(c => c.startsWith(P.qd))) s = 50;
     }
-    if (P.qd.length === 14 && (mode === 'all' || mode === 'local') && r.orgao_cnpj === P.qd) s = Math.max(s, 60);
+    if (P.qd.length === 14 && (mode === 'all' || mode === 'local') && (r.orgao_cnpj === P.qd || r.orgao_atribuido === P.qd)) s = Math.max(s, 60);
     if ((mode === 'all' || mode === 'numero') && P.q && I.num.includes(pad(P.q))) s = Math.max(s, 90);
     const hay = FIELDS[mode].map(k => I[k]).join(' ');
     if (P.q && hay.includes(pad(P.q))) s = Math.max(s, 40 + (I.obj.includes(pad(P.q)) ? 5 : 0));
@@ -300,7 +303,7 @@
     const scan = Q => {
       const found = [];
       for (const r of DB.registros) {
-        if (p.o && r.orgao_cnpj !== p.o) continue;
+        if (p.o && orgOf(r) !== p.o) continue;
         if (p.v && r._s !== p.v) continue;
         if (p.a && yearOf(r, p.d) !== p.a) continue;
         if (!Q.q && !Q.qd) { found.push({ r, s: 1 }); continue; }
@@ -384,15 +387,17 @@
     if (spans && spans.length) return { st: n ? 'incompleta' : 'nao_coletado', spans };
     return { st: n ? 'completa' : 'sem_contratos', spans: [] };
   }
-  const STATUS_LABEL = { completa: 'completa', incompleta: 'coleta incompleta', nao_coletado: 'ainda não coletado', sem_contratos: 'nenhum contrato no PNCP' };
-  function orgCounts() {
+  const STATUS_LABEL = { completa: 'completa', incompleta: 'coleta incompleta', nao_coletado: 'ainda não coletado', sem_contratos: 'nenhum contrato neste CNPJ' };
+  // Records per monitored body: attributed by the purchasing unit (default) or by the publication's CNPJ,
+  // which is what the collection consults and what the coverage status describes.
+  function orgCounts(byPublication = false) {
     const counts = {};
     for (const c of Object.keys(DB.orgaos || {})) counts[c] = 0;
-    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    for (const r of DB.registros) { const c = byPublication ? r.orgao_cnpj : orgOf(r); counts[c] = (counts[c] || 0) + 1; }
     return counts;
   }
   function incompleteOrgs() {
-    const counts = orgCounts();
+    const counts = orgCounts(true);
     return Object.keys(counts).filter(c => ['incompleta', 'nao_coletado'].includes(orgStatus(c, counts[c]).st));
   }
   // Notice for a single body whose collection is not complete.
@@ -424,8 +429,8 @@
         `Na última tentativa (${when}), o PNCP não respondeu a todas as consultas. A base tem ${DB.total.toLocaleString('pt-BR')} contratos e as publicações mais recentes podem ainda não aparecer; a próxima coleta tenta de novo.`);
     }
     return h('div', { class: 'notice info' },
-      `Base atualizada em ${when}: ${DB.total.toLocaleString('pt-BR')} contratos de ${Object.keys(DB.orgaos || {}).length} órgãos municipais, publicados no PNCP desde ${dateBR(DB.periodo?.inicio)}. `,
-      'Contratos que a Prefeitura não publicou no PNCP não aparecem aqui. ', h('a', { href: '#/sobre', text: 'Entenda a cobertura' }));
+      `Base atualizada em ${when}: ${DB.total.toLocaleString('pt-BR')} contratos e notas de empenho dos ${Object.keys(DB.orgaos || {}).length} órgãos municipais acompanhados, consultados no PNCP desde ${dateBR(DB.periodo?.inicio)}. `,
+      'Contratos que a Prefeitura não publicou no PNCP não aparecem aqui, e o PNCP quase não tem contratos dela anteriores a 2023. ', h('a', { href: '#/painel?ver=cobertura', text: 'Entenda a cobertura' }));
   }
 
   // The panel reads the same parameters as the search; its year defaults to the signature date, so the
@@ -463,11 +468,9 @@
         h('input', { type: 'radio', name: 'm', value: v, checked: v === (FIELDS[p.m] ? p.m : 'all') }), h('span', { text: label }))));
     const sel = (name, label, options, value) => h('label', null, label,
       h('select', { name }, options.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === value) o.selected = true; return o; })));
-    const counts = {};
-    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
-    const allCounts = orgCounts();
+    const allCounts = orgCounts(), pubCounts = orgCounts(true);
     const orgOpts = [['', 'Todos os órgãos'], ...Object.keys(allCounts).map(c => {
-      const st = orgStatus(c, allCounts[c]).st;
+      const st = orgStatus(c, pubCounts[c]).st;
       return [c, `${(DB.orgaos?.[c] || c)} (${allCounts[c]}${st === 'incompleta' || st === 'nao_coletado' ? ', ' + STATUS_LABEL[st] : ''})`];
     }).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
     const years = [...new Set(DB.registros.flatMap(r => [yearOf(r, ''), yearOf(r, 'ass')]).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
@@ -750,7 +753,9 @@
       h('section', { class: 'section' }, h('h2', { text: 'Dados do contrato' }),
         h('div', { class: 'facts' },
           fact('Empresa contratada', r.fornecedor, r.cnpj ? h('a', { href: '#/busca?m=fornecedor&q=' + r.cnpj, text: `CNPJ ${fmtCNPJ(r.cnpj)} · ${sameSupplier} contrato${sameSupplier > 1 ? 's' : ''} nesta base` }) : null),
-          fact('Órgão contratante', orgName(r), h('small', { text: 'CNPJ ' + fmtCNPJ(r.orgao_cnpj) })),
+          fact('Órgão contratante', orgName(r), h('small', { text: orgOf(r) !== r.orgao_cnpj
+            ? `Publicado no PNCP com o CNPJ ${fmtCNPJ(r.orgao_cnpj)} (${DB.orgaos?.[r.orgao_cnpj] || r.orgao}); atribuído a este órgão pela unidade compradora informada no PNCP.`
+            : 'CNPJ ' + fmtCNPJ(r.orgao_cnpj) })),
           fact('Unidade', r.unidade),
           fact('Modalidade da contratação', r.modalidade, r.amparo ? h('small', { text: r.amparo }) : null),
           fact('Processo administrativo', r.processo),
@@ -813,7 +818,7 @@
     const days = ['7', '30', '90'].includes(u.get('d')) ? Number(u.get('d')) : 30;
     const org = u.get('o') || '';
     const since = addDays(todaySP, -days), horizon = addDays(todaySP, 90);
-    const pool = DB.registros.filter(r => !org || r.orgao_cnpj === org);
+    const pool = DB.registros.filter(r => !org || orgOf(r) === org);
 
     const novos = pool.filter(r => (r.publicacao || '') >= since).sort((a, b) => (b.publicacao || '').localeCompare(a.publicacao || '') || (b._v ?? 0) - (a._v ?? 0));
     const termos = [];
@@ -829,7 +834,7 @@
     const sum = rows => rows.reduce((a, r) => a + (typeof r._v === 'number' ? r._v : 0), 0);
 
     const counts = {};
-    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    for (const r of DB.registros) counts[orgOf(r)] = (counts[orgOf(r)] || 0) + 1;
     const orgSel = h('select', { 'aria-label': 'Órgão' }, [['', 'Todos os órgãos'], ...Object.keys(counts).map(c => [c, DB.orgaos?.[c] || c]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))]
       .map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === org) o.selected = true; return o; }));
     const periodSel = h('select', { 'aria-label': 'Período' }, [['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']]
@@ -886,7 +891,7 @@
       if (r._x === 'empenho_do_contrato') s.repeated += 1;
       const v = summable(r);
       s.n += 1; s.total += v;
-      add(s.orgs, r.orgao_cnpj, v, { name: orgName(r) });
+      add(s.orgs, orgOf(r), v, { name: orgName(r) });
       add(s.years, yearOf(r, s.kind) || '?', v);
       add(s.cats, r.categoria || 'Não informada', v);
       add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', v);
@@ -966,7 +971,7 @@
     const kind = u.get('d') === 'pub' ? '' : 'ass';
     const years = [...new Set(DB.registros.flatMap(r => [yearOf(r, ''), yearOf(r, 'ass')]).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
     const year = years.includes(u.get('a')) ? u.get('a') : '';
-    const counts = orgCounts();
+    const counts = orgCounts(), pubCounts = orgCounts(true);
     const org = u.get('o') in counts ? u.get('o') : '';
     const sp = { q: u.get('q') || '', m: FIELDS[u.get('m')] ? u.get('m') : 'all', v: u.get('v') || '', o: org, a: year, d: kind, s: '' };
     const topic = !!(sp.q || sp.v);
@@ -991,7 +996,7 @@
     const kindSel = h('select', { 'aria-label': 'O ano se refere à' }, [option('ass', 'assinatura do contrato', kind || 'pub'), option('pub', 'publicação no PNCP', kind || 'pub')]);
     const orgSel = h('select', { 'aria-label': 'Órgão' }, [option('', 'Todos os órgãos', org),
       ...Object.keys(counts).map(c => {
-        const st = orgStatus(c, counts[c]).st;
+        const st = orgStatus(c, pubCounts[c]).st;
         return [c, (DB.orgaos?.[c] || c) + (st === 'incompleta' || st === 'nao_coletado' ? ` (${STATUS_LABEL[st]})` : '')];
       }).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([c, n]) => option(c, n, org))]);
     const go = () => {
@@ -1042,19 +1047,26 @@
     const kinds = Object.fromEntries(s.kinds);
     const tile = (label, value, note) => h('div', { class: 'kpi' }, h('small', { text: label }), h('strong', { text: value }), note ? h('em', { text: note }) : null);
 
-    const covRows = Object.keys(counts).map(c => ({ c, n: counts[c], name: DB.orgaos?.[c] || c, ...orgStatus(c, counts[c]) }));
+    const covRows = Object.keys(counts).map(c => ({ c, n: counts[c], np: pubCounts[c] || 0, name: DB.orgaos?.[c] || c, ...orgStatus(c, pubCounts[c] || 0) }));
+    const detailed = DB.registros.filter(r => r.detalhes_em).length;
+    const oldest = DB.registros.reduce((m, r) => (r.publicacao && (!m || r.publicacao < m) ? r.publicacao : m), '');
     const covOrder = { nao_coletado: 0, incompleta: 1, sem_contratos: 2, completa: 3 };
     covRows.sort((a, b) => covOrder[a.st] - covOrder[b.st] || a.name.localeCompare(b.name, 'pt-BR'));
     const pendingN = covRows.filter(r => r.st === 'incompleta' || r.st === 'nao_coletado').length;
     const coverageSection = h('section', { class: 'section', id: 'cobertura' },
       h('h2', { text: 'Cobertura da base' }),
       h('p', { class: 'meta', text: DB.cobertura?.known
-        ? `${fmtInt(covRows.length)} órgãos acompanhados. ${pendingN ? `${fmtInt(pendingN)} ainda têm períodos não consultados no PNCP: para eles, a falta de contratos não significa que não existam.` : 'Todos os períodos desde 2021 foram consultados.'} “Nenhum contrato no PNCP” quer dizer que a consulta foi feita e não encontrou contratos publicados.`
+        ? `${fmtInt(covRows.length)} órgãos acompanhados. ${pendingN
+          ? `${fmtInt(pendingN)} ainda têm períodos não consultados no PNCP: para eles, a falta de contratos não significa que não existam.`
+          : `Foram consultadas todas as publicações no PNCP desde ${dateBR(DB.periodo?.inicio)} com os CNPJs acompanhados; a mais antiga encontrada é de ${dateBR(oldest)}. Isso não quer dizer que todos os contratos da Prefeitura estejam no PNCP: os firmados pela lei antiga (Lei 8.666/1993), usada até o fim de 2023, não precisavam ser publicados nele.`}`
         : 'Não foi possível ler o resumo da última coleta; a situação de cada órgão não está disponível agora.' }),
+      h('p', { class: 'meta', text: 'O CNPJ da publicação nem sempre é o do órgão que contratou: várias subprefeituras publicam no CNPJ de outro órgão. Por isso a tabela mostra duas contagens: o que foi publicado com o CNPJ de cada órgão e o que é atribuído a ele pela unidade compradora informada no PNCP. Buscas, rankings e filtros usam a segunda. “Nenhum contrato neste CNPJ” quer dizer que a consulta foi feita e não encontrou contratos publicados com esse CNPJ.' }),
+      h('p', { class: 'meta', text: `Detalhes (aditivos e documentos) já coletados para ${fmtInt(detailed)} de ${fmtInt(DB.registros.length)} registros; nos demais, o site mostra os dados principais da publicação e o link para o PNCP.` }),
       h('div', { class: 'table-wrap' }, h('table', { class: 'cov' },
-        h('thead', null, h('tr', null, h('th', { text: 'Órgão' }), h('th', { text: 'Contratos na base' }), h('th', { text: 'Situação da coleta' }))),
+        h('thead', null, h('tr', null, h('th', { text: 'Órgão' }), h('th', { class: 'num', text: 'Publicados neste CNPJ' }), h('th', { class: 'num', text: 'Atribuídos pela unidade compradora' }), h('th', { text: 'Situação da consulta' }))),
         h('tbody', null, covRows.map(r => h('tr', { class: 'cov-' + r.st },
           h('td', null, h('a', { href: '#/busca?o=' + r.c, text: r.name })),
+          h('td', { class: 'num', text: fmtInt(r.np) }),
           h('td', { class: 'num', text: fmtInt(r.n) }),
           h('td', null, h('span', { class: 'cov-badge', text: STATUS_LABEL[r.st] }),
             r.spans.length ? h('small', { text: ' períodos pendentes: ' + pendingText(r.spans) }) : null)))))));
@@ -1073,7 +1085,7 @@
       yearEntries.length > 1 && !year ? section(kind === 'ass' ? 'Valor contratado por ano de assinatura' : 'Valor contratado por ano de publicação no PNCP',
         yearEntries[yearEntries.length - 1].year === todaySP.slice(0, 4) ? `${todaySP.slice(0, 4)} ainda está em andamento.` : null, yearColumns(yearEntries)) : null,
       !org ? section('Órgãos que mais contrataram', 'Soma do valor contratado por órgão. Toque em um órgão para ver os contratos dele.', rankBars(orgItems)) : null,
-      !org && subItems.length ? section('Subprefeituras', `Valor contratado no CNPJ de cada subprefeitura (${subItems.length} com contratos na base). Contratos da Secretaria das Subprefeituras aparecem no órgão dela.`, rankBars(subItems, { step: 32 })) : null,
+      !org && subItems.length ? section('Subprefeituras', `Valor contratado por subprefeitura (${subItems.length} com contratos na base), pela unidade compradora informada no PNCP, mesmo quando o contrato foi publicado com o CNPJ de outro órgão. Contratos da Secretaria das Subprefeituras aparecem no órgão dela.`, rankBars(subItems, { step: 32 })) : null,
       section('Empresas que mais contrataram com a Prefeitura', 'Somente empresas (CNPJ). Uma empresa com muitos contratos ou valores altos não indica irregularidade: grandes serviços contínuos, como limpeza, saúde e tecnologia, concentram valor.', toggle, supBox),
       section('Valor por categoria do objeto', 'Categoria declarada pelo órgão no PNCP. Passe o mouse ou toque para ver a quantidade e o valor médio.', rankBars(catItems)),
       section('Maiores contratos', 'Os 10 maiores valores contratados com estes filtros. Confira sempre o documento oficial: valores digitados errado no PNCP acontecem.',
@@ -1084,7 +1096,7 @@
         s.repeated ? h('p', null, h('b', { text: 'Notas de empenho de contratos: ' }), `${fmtInt(s.repeated)} nota${s.repeated > 1 ? 's' : ''} de empenho ${s.repeated > 1 ? 'têm' : 'tem'} o mesmo processo e o mesmo fornecedor de um contrato da base. Elas entram na contagem, mas o valor não é somado de novo.`) : null,
         s.flagged.length ? h('p', null, h('b', { text: 'Fora das somas: ' }), `${s.flagged.length === 1 ? '1 contrato tem' : fmtInt(s.flagged.length) + ' contratos têm'} valor impossível no PNCP (por exemplo, o número do processo digitado no campo de valor). `,
           ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,
-        h('p', null, h('b', { text: 'Como ler: ' }), 'este painel é descritivo e não aponta irregularidades. Mostra o valor contratado registrado no PNCP, que pode mudar com aditivos, rescisões ou correções do órgão. Contratos não publicados no PNCP não aparecem. Os valores efetivamente pagos (SOF) entram quando a validação terminar. ', h('a', { href: '#/sobre', text: 'Saiba mais sobre a cobertura' }), '.'))));
+        h('p', null, h('b', { text: 'Como ler: ' }), 'este painel é descritivo e não aponta irregularidades. Mostra o valor contratado registrado no PNCP, que pode mudar com aditivos, rescisões ou correções do órgão. Contratos não publicados no PNCP não aparecem. Cada contrato conta para o órgão da unidade compradora informada no PNCP, mesmo quando foi publicado com o CNPJ de outro órgão. Os valores efetivamente pagos (SOF) entram quando a validação terminar. ', h('a', { href: '#/sobre', text: 'Saiba mais sobre a cobertura' }), '.'))));
     app.querySelector('h1').focus({ preventScroll: true });
     if (u.get('ver') === 'cobertura') setTimeout(() => document.getElementById('cobertura')?.scrollIntoView({ block: 'start' }), 0);
   }
@@ -1118,6 +1130,7 @@
       h('h2', { text: 'De onde vêm os dados' }),
       h('p', null, 'Contratos, aditivos e documentos vêm do ', ext('https://pncp.gov.br', 'Portal Nacional de Contratações Públicas (PNCP)'), ', onde os órgãos públicos são obrigados a publicar seus contratos pela Lei 14.133/2021. Um coletor consulta a API oficial, reúne os contratos dos órgãos municipais de São Paulo, busca aditivos e documentos e publica a base atualizada neste site.'),
       h('p', { text: 'Secretarias, subprefeituras, fundos, autarquias e fundações municipais têm CNPJs próprios. A lista de órgãos acompanhados reúne todos os CNPJs do Executivo municipal encontrados no PNCP; as empresas municipais ficam de fora até se saber onde publicam os contratos.' }),
+      h('p', null, 'O CNPJ que aparece na publicação nem sempre é o do órgão que contratou: várias subprefeituras publicam no PNCP com o CNPJ de outro órgão. Por isso cada contrato é atribuído ao órgão da unidade compradora informada no próprio PNCP, segundo uma tabela pública e revisada à mão (', ext(REPO + '/blob/main/coletor/unidades.json', 'coletor/unidades.json'), '), sem correspondência aproximada. O CNPJ original continua na página de cada contrato e nos dados abertos.'),
       h('h2', { text: 'Como ler as informações' }),
       h('ul', null,
         li(h('b', { text: 'Valor contratado não é valor pago. ' }), 'O PNCP registra o valor do contrato. Empenhos, liquidações e pagamentos vêm do Sistema de Orçamento e Finanças (SOF) da Prefeitura. Quando o contrato não é localizado ou a correspondência não é inequívoca, o site informa isso em vez de estimar.'),
@@ -1145,8 +1158,7 @@
 
   function dataView() {
     document.title = 'Dados abertos · Fiscaliza SP';
-    const counts = {};
-    for (const r of DB.registros) counts[r.orgao_cnpj] = (counts[r.orgao_cnpj] || 0) + 1;
+    const counts = orgCounts(), pubCounts = orgCounts(true);
     const orgs = Object.entries(DB.orgaos || {}).sort((a, b) => (counts[b[0]] || 0) - (counts[a[0]] || 0));
     app.replaceChildren(h('article', { class: 'prose' },
       h('h1', { text: 'Dados abertos' }),
@@ -1157,9 +1169,12 @@
         h('li', null, h('a', { href: 'data/novos.xml', text: 'novos.xml' }), ': feed RSS dos 50 contratos publicados mais recentemente (use em um leitor de RSS para receber novidades).'),
         h('li', null, h('a', { href: 'data/aditivos.xml', text: 'aditivos.xml' }), ': feed RSS dos termos aditivos e apostilamentos mais recentes.'),
         h('li', null, h('a', { href: 'data/meta.json', text: 'meta.json' }), ': resumo da última coleta, pendências e avisos.')),
+      h('p', null, 'Órgão de cada contrato: ', h('code', { text: 'orgao_cnpj' }), ' é o CNPJ que consta na publicação do PNCP; ', h('code', { text: 'orgao_atribuido' }),
+        ' é o órgão da unidade compradora, segundo a tabela revisada ', ext(REPO + '/blob/main/coletor/unidades.json', 'coletor/unidades.json'),
+        '. Os dois diferem quando uma subprefeitura publica com o CNPJ de outro órgão. ', h('code', { text: 'atribuicao' }), ' diz qual regra foi usada (“unidade”, ou “cnpj” quando a unidade ainda não está na tabela).'),
       h('p', { text: `Base gerada em ${DB.gerado_em ? new Date(DB.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'} · ${DB.total.toLocaleString('pt-BR')} contratos · modo: ${DB.modo === 'amostra' ? 'amostra inicial' : 'coleta completa'}.` }),
       h('h2', { text: `Órgãos monitorados (${orgs.length})` }),
-      h('ul', null, orgs.map(([c, n]) => h('li', null, `${n} · CNPJ ${fmtCNPJ(c)} · `, h('b', { text: `${counts[c] || 0} contratos` }), ' · ', h('a', { href: `data/rss/${c}.xml`, text: 'RSS' })))),
+      h('ul', null, orgs.map(([c, n]) => h('li', null, `${n} · CNPJ ${fmtCNPJ(c)} · `, h('b', { text: `${counts[c] || 0} contratos` }), pubCounts[c] !== counts[c] ? ` (${pubCounts[c] || 0} publicados com este CNPJ)` : '', ' · ', h('a', { href: `data/rss/${c}.xml`, text: 'RSS' })))),
       h('p', { class: 'meta' }, 'Falta algum órgão? A lista fica em ', ext(REPO + '/blob/main/coletor/orgaos.json', 'coletor/orgaos.json'), ' e aceita sugestões.')));
     app.querySelector('h1').setAttribute('tabindex', '-1');
     app.querySelector('h1').focus({ preventScroll: true });

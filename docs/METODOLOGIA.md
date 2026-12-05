@@ -9,6 +9,14 @@ Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de valida�
 - **Atualização incremental:** cada coleta reconsulta as publicações recentes (45 dias por padrão), mescla com a base pelo identificador PNCP e busca aditivos, documentos e a modalidade da licitação dos contratos novos ou alterados. Órgãos sem contratos na base recebem a carga completa desde 2021.
 - **Resistência a instabilidade:** cada execução para no limite de tempo, salva o que coletou e registra as janelas de publicação pendentes, que são repetidas na execução seguinte. Janelas que falham são divididas ao meio antes de desistir.
 
+## Órgão de cada contrato
+
+- **CNPJ da publicação × órgão que contratou:** o CNPJ que consta na publicação do PNCP nem sempre é o do órgão que contratou. Em dezembro de 2026, nenhum dos 477 registros publicados com o CNPJ da Subprefeitura Butantã era da Butantã: a unidade compradora informada no próprio PNCP era outra subprefeitura (M'Boi Mirim, Guaianases, Sapopemba, Mooca etc.) ou a Secretaria das Subprefeituras.
+- **Regra:** cada registro é atribuído ao órgão da **unidade compradora** (`unidadeOrgao.nomeUnidade` no PNCP), segundo uma tabela explícita e revisada à mão, [`coletor/unidades.json`](../coletor/unidades.json). Só vale a correspondência exata do nome normalizado (maiúsculas, sem acentos, espaços e separadores padronizados); não há correspondência aproximada. As Diretorias Regionais de Educação ficam com a Secretaria de Educação e as Coordenadorias Regionais de Saúde com o Fundo Municipal de Saúde, mesmo quando o nome cita uma região que também é subprefeitura.
+- **Campos:** `orgao_cnpj` (CNPJ da publicação, nunca alterado), `unidade` (unidade compradora, como publicada), `orgao_atribuido` (órgão resultante) e `atribuicao`: `unidade` (regra da tabela aplicada), `cnpj` (unidade ainda fora da tabela: vale o CNPJ da publicação, e a unidade aparece em `unidades_sem_regra` no `meta.json` para revisão) ou `ambigua` (unidade que não se liga a um único órgão: vale o CNPJ da publicação).
+- **Onde vale:** busca, filtros, painel, rankings, Novidades e RSS por órgão usam `orgao_atribuido`. A situação da coleta (cobertura) continua sendo a do CNPJ consultado. A página do contrato mostra o CNPJ da publicação quando ele é de outro órgão.
+- **O que não muda:** identificadores, valores, CNPJs originais e o cruzamento com o SOF, que continua lendo `orgao` e `unidade` da publicação.
+
 ## Busca
 
 - **Palavras obrigatórias:** quando a pesquisa aciona termos relacionados ("asfalto" também procura recapeamento, pavimentação etc.), as outras palavras continuam obrigatórias: "asfalto Pinheiros" só traz contratos com algum termo de pavimentação **e** "Pinheiros". Se nenhum contrato tiver todas as palavras, o site mostra os contratos do assunto sem as palavras que faltaram e avisa quais foram deixadas de lado.
@@ -17,14 +25,17 @@ Como o Fiscaliza SP obtém, organiza e apresenta os dados. O registro de valida�
 
 ## Cobertura
 
-- Cada coleta registra em [`data/meta.json`](../data/meta.json) as janelas de publicação que o PNCP não respondeu (`janelas_pendentes`). O site junta essas janelas por órgão e mostra a situação de cada um no painel ("Cobertura da base"): **completa**, **coleta incompleta** (há períodos não consultados), **ainda não coletado** (nada foi carregado) ou **nenhum contrato no PNCP** (a consulta foi feita e não encontrou contratos).
+- **O que foi consultado:** todas as publicações no PNCP desde 01/01/2021 dos CNPJs acompanhados. A mais antiga encontrada é de fevereiro de 2023: contratos firmados pela Lei 8.666/1993, usada até o fim de 2023, não precisavam ser publicados no PNCP. Consultar o período inteiro não quer dizer que todos os contratos da Prefeitura estejam no PNCP.
+- **Duas contagens por órgão:** a tabela "Cobertura da base" do painel mostra quantos registros foram publicados com o CNPJ de cada órgão e quantos são atribuídos a ele pela unidade compradora (seção anterior). Um órgão pode ter zero na primeira e contratos na segunda.
+- **Detalhes:** a mesma seção informa para quantos registros os detalhes (aditivos e documentos) já foram coletados.
+- Cada coleta registra em [`data/meta.json`](../data/meta.json) as janelas de publicação que o PNCP não respondeu (`janelas_pendentes`). O site junta essas janelas por órgão e mostra a situação de cada um no painel ("Cobertura da base"): **completa**, **coleta incompleta** (há períodos não consultados), **ainda não coletado** (nada foi carregado) ou **nenhum contrato neste CNPJ** (a consulta foi feita e não encontrou contratos publicados com esse CNPJ).
 - Enquanto houver órgão com períodos pendentes, a página inicial avisa que a carga está em andamento, e a busca ou o painel filtrados por um desses órgãos dizem quais períodos faltam. A falta de contratos nesses períodos não significa que eles não existam.
 
 ## Painel
 
 - **Valor contratado:** valor global do contrato no PNCP, atualizado pelo último termo aditivo coletado. Não é valor pago.
 - **Ano:** ano de assinatura (ou de publicação, quando a assinatura falta).
-- **Órgãos e subprefeituras:** soma por CNPJ do órgão contratante. O ranking de subprefeituras considera o CNPJ de cada subprefeitura; contratos da Secretaria das Subprefeituras aparecem no órgão dela. É uma visão por contratante, não pelo local onde o serviço é prestado.
+- **Órgãos e subprefeituras:** soma por órgão atribuído pela unidade compradora (seção "Órgão de cada contrato"), mesmo quando o contrato foi publicado com o CNPJ de outro órgão. Contratos da Secretaria das Subprefeituras aparecem no órgão dela. É uma visão por contratante, não pelo local onde o serviço é prestado.
 - **Empresas:** soma por CNPJ do fornecedor. Pessoas físicas entram nos totais sem identificação.
 - **Valores impossíveis:** valores acima de R$ 100 bilhões, ou acima de R$ 10 bilhões cujos dígitos repetem o número do processo, são tratados como erro de digitação no PNCP: ficam fora de todas as somas do site (painel e busca), aparecem listados à parte e a página do contrato exibe um aviso.
 - **Notas de empenho de contratos:** uma nota de empenho com o mesmo processo e o mesmo fornecedor de um contrato da base costuma ser o empenho desse contrato. Ela é contada, mas o valor não é somado de novo. Em dezembro de 2026 eram 7 notas nessa situação.

@@ -1,0 +1,315 @@
+{
+  "versao": 1,
+  "revisado_em": "2026-12-04",
+  "nota": "Explicit table from the purchasing unit named in each PNCP record (unidadeOrgao.nomeUnidade) to the monitored body that bought. Keys are unit names normalized by coletor/atribuicao.normalize_unit. Every entry was reviewed by hand against coletor/orgaos.json; Regional Education Boards stay with the Education Department and Regional Health Coordinations with the Health Fund. A unit missing from this table keeps the publishing CNPJ (atribuicao 'cnpj') and is listed in meta.json (unidades_sem_regra) for review. A unit that cannot be tied to one body gets \"orgao\": null (atribuicao 'ambigua'). Never add an entry by approximate matching.",
+  "unidades": {
+    "DIRETORIA REG. DE EDUCACAO - SAO MATEUS": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "DIRETORIA REGIONAL DE EDUCACAO/JACANA/SP": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "MSP - SECRETARIA MUN. ASSISTENCIA DESENV SOCIAL": {
+      "orgao": "60269453000140",
+      "nome": "Secretaria Municipal de Assistência e Desenvolvimento Social"
+    },
+    "PMSP - AGENCIA REGIONAL DE SERVICOS PUBLICOS": {
+      "orgao": "41814509000155",
+      "nome": "SP Regula"
+    },
+    "PMSP - CONTROLADORIA GERAL DO MUNICIPIO": {
+      "orgao": "29599447000100",
+      "nome": "Controladoria Geral do Município"
+    },
+    "PMSP - COORD. REGIONAL DE SAUDE CENTRO - OESTE": {
+      "orgao": "13864377000130",
+      "nome": "Fundo Municipal de Saúde (Secretaria Municipal da Saúde)"
+    },
+    "PMSP - COORDENADORIA REG. DE SAUDE - CENTRO": {
+      "orgao": "13864377000130",
+      "nome": "Fundo Municipal de Saúde (Secretaria Municipal da Saúde)"
+    },
+    "PMSP - COORDENADORIA REG. DE SAUDE SUDESTE": {
+      "orgao": "13864377000130",
+      "nome": "Fundo Municipal de Saúde (Secretaria Municipal da Saúde)"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - BUTANTA": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - CAMPO LIMPO": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - CAP.SOCORRO": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - GUAIANASES": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - IPIRANGA": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - PENHA": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO - SANTO AMARO": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG. DE EDUCACAO/ITAQERA": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - DIRETORIA REG.DE EDU. FREGUE/BRASILAND": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - FUNDACAO THEATRO MUNIC. DE SAO PAULO": {
+      "orgao": "15913253000123",
+      "nome": "Fundação Theatro Municipal de São Paulo"
+    },
+    "PMSP - HOSPITAL DO SERVIDOR PUBLICO MUNICIPAL": {
+      "orgao": "46854998000192",
+      "nome": "Hospital do Servidor Público Municipal"
+    },
+    "PMSP - INSTITUTO DE PREVID.MUNIC.DE SAO PAULO": {
+      "orgao": "47109087000101",
+      "nome": "Instituto de Previdência Municipal de São Paulo (Iprem)"
+    },
+    "PMSP - PREFEITURA REGIONAL CAMPO LIMPO": {
+      "orgao": "05604369000127",
+      "nome": "Subprefeitura Campo Limpo"
+    },
+    "PMSP - PREFEITURA REGIONAL ERMELINO MATARAZZO": {
+      "orgao": "05612822000147",
+      "nome": "Subprefeitura Ermelino Matarazzo"
+    },
+    "PMSP - PROCURADORIA GERAL DO MUNICIPIO": {
+      "orgao": "46392072000122",
+      "nome": "Procuradoria Geral do Município"
+    },
+    "PMSP - SECRETARIA DA PESS COM DEF.E MOB. RED.": {
+      "orgao": "08082743000160",
+      "nome": "Secretaria Municipal da Pessoa com Deficiência"
+    },
+    "PMSP - SECRETARIA DAS PREFEITURAS REGIONAIS": {
+      "orgao": "49269236000117",
+      "nome": "Secretaria Municipal das Subprefeituras"
+    },
+    "PMSP - SECRETARIA DE DESENV.ECO.E DO TRABALHO": {
+      "orgao": "04537740000112",
+      "nome": "Secretaria Municipal de Desenvolvimento Econômico e Trabalho"
+    },
+    "PMSP - SECRETARIA DE DIR. HUMANOS E CIDADANIA": {
+      "orgao": "07420613000127",
+      "nome": "Secretaria Municipal de Direitos Humanos e Cidadania"
+    },
+    "PMSP - SECRETARIA DE ESPORTE LAZER/RECREACAO": {
+      "orgao": "46392122000171",
+      "nome": "Secretaria Municipal de Esportes e Lazer"
+    },
+    "PMSP - SECRETARIA DE INFRAEST. URBANA E OBRAS": {
+      "orgao": "46392171000104",
+      "nome": "Secretaria Municipal de Infraestrutura Urbana e Obras"
+    },
+    "PMSP - SECRETARIA DE INOVACAO E TECNOLOGIA": {
+      "orgao": "46392163000168",
+      "nome": "Secretaria Municipal de Inovação e Tecnologia"
+    },
+    "PMSP - SECRETARIA DE MOBILIDADE E TRANSITO": {
+      "orgao": "46392155000111",
+      "nome": "Secretaria Municipal de Mobilidade e Transportes"
+    },
+    "PMSP - SECRETARIA DO GOVERNO MUNICIPAL": {
+      "orgao": "46395000000139",
+      "nome": "Município de São Paulo (administração direta)"
+    },
+    "PMSP - SECRETARIA DO VERDE E DO MEIO AMBIENTE": {
+      "orgao": "74118514000182",
+      "nome": "Secretaria Municipal do Verde e do Meio Ambiente"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DA FAZENDA": {
+      "orgao": "46392130000118",
+      "nome": "Secretaria Municipal da Fazenda"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DAS SUBPREFEITURAS": {
+      "orgao": "49269236000117",
+      "nome": "Secretaria Municipal das Subprefeituras"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DE CULTURA/SP": {
+      "orgao": "49269244000163",
+      "nome": "Secretaria Municipal de Cultura"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DE EDUCACAO": {
+      "orgao": "46392114000125",
+      "nome": "Secretaria Municipal de Educação"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DE LICENCIAMENTO": {
+      "orgao": "33840043000134",
+      "nome": "Secretaria Municipal de Urbanismo e Licenciamento"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DE SAUDE": {
+      "orgao": "13864377000130",
+      "nome": "Fundo Municipal de Saúde (Secretaria Municipal da Saúde)"
+    },
+    "PMSP - SECRETARIA MUNICIPAL DE TURISMO": {
+      "orgao": "45000431000196",
+      "nome": "Secretaria Municipal de Turismo"
+    },
+    "PMSP - SECRETARIA MUNICIPAL SEGURANCA URBANA": {
+      "orgao": "05245375000135",
+      "nome": "Secretaria Municipal de Segurança Urbana"
+    },
+    "PMSP - SEGES - COORD GESTAO BENS E SERVICOS": {
+      "orgao": "49269251000165",
+      "nome": "Secretaria Municipal de Gestão"
+    },
+    "PMSP - SUBPREFEITURA - CASA VERDE/CACHOEIRINHA": {
+      "orgao": "05563306000170",
+      "nome": "Subprefeitura Casa Verde/Cachoeirinha"
+    },
+    "PMSP - SUBPREFEITURA ARICAND./FORMOSA/CARRAO": {
+      "orgao": "05587519000131",
+      "nome": "Subprefeitura Aricanduva/Formosa/Carrão"
+    },
+    "PMSP - SUBPREFEITURA CAMPO LIMPO": {
+      "orgao": "05604369000127",
+      "nome": "Subprefeitura Campo Limpo"
+    },
+    "PMSP - SUBPREFEITURA CAPELA DO SOCORRO": {
+      "orgao": "05658440000154",
+      "nome": "Subprefeitura Capela do Socorro"
+    },
+    "PMSP - SUBPREFEITURA CASA VERDE/CACHOEIRINHA": {
+      "orgao": "05563306000170",
+      "nome": "Subprefeitura Casa Verde/Cachoeirinha"
+    },
+    "PMSP - SUBPREFEITURA CIDADE ADEMAR": {
+      "orgao": "05587823000189",
+      "nome": "Subprefeitura Cidade Ademar"
+    },
+    "PMSP - SUBPREFEITURA CIDADE TIRADENTES": {
+      "orgao": "05529895000170",
+      "nome": "Subprefeitura Cidade Tiradentes"
+    },
+    "PMSP - SUBPREFEITURA DE SAPOPEMBA": {
+      "orgao": "19153572000139",
+      "nome": "Subprefeitura Sapopemba"
+    },
+    "PMSP - SUBPREFEITURA ERMELINO MATARAZZO": {
+      "orgao": "05612822000147",
+      "nome": "Subprefeitura Ermelino Matarazzo"
+    },
+    "PMSP - SUBPREFEITURA FREGUESIA/BRASILANDIA": {
+      "orgao": "06108854000172",
+      "nome": "Subprefeitura Freguesia/Brasilândia"
+    },
+    "PMSP - SUBPREFEITURA GUAIANASES": {
+      "orgao": "05667941000105",
+      "nome": "Subprefeitura Guaianases"
+    },
+    "PMSP - SUBPREFEITURA IPIRANGA": {
+      "orgao": "05636771000193",
+      "nome": "Subprefeitura Ipiranga"
+    },
+    "PMSP - SUBPREFEITURA ITAIM PAULISTA": {
+      "orgao": "05579739000113",
+      "nome": "Subprefeitura Itaim Paulista"
+    },
+    "PMSP - SUBPREFEITURA ITAQUERA": {
+      "orgao": "06056497000146",
+      "nome": "Subprefeitura Itaquera"
+    },
+    "PMSP - SUBPREFEITURA JABAQUARA": {
+      "orgao": "05659015000180",
+      "nome": "Subprefeitura Jabaquara"
+    },
+    "PMSP - SUBPREFEITURA JACANA - TREMEMBE": {
+      "orgao": "05655070000100",
+      "nome": "Subprefeitura Jaçanã/Tremembé"
+    },
+    "PMSP - SUBPREFEITURA JACANA/TREMEMBE": {
+      "orgao": "05655070000100",
+      "nome": "Subprefeitura Jaçanã/Tremembé"
+    },
+    "PMSP - SUBPREFEITURA LAPA": {
+      "orgao": "05658353000105",
+      "nome": "Subprefeitura Lapa"
+    },
+    "PMSP - SUBPREFEITURA M'BOI MIRIM": {
+      "orgao": "05510098000140",
+      "nome": "Subprefeitura M'Boi Mirim"
+    },
+    "PMSP - SUBPREFEITURA MOOCA": {
+      "orgao": "05611299000134",
+      "nome": "Subprefeitura Mooca"
+    },
+    "PMSP - SUBPREFEITURA PARELHEIROS": {
+      "orgao": "05494401000169",
+      "nome": "Subprefeitura Parelheiros"
+    },
+    "PMSP - SUBPREFEITURA PENHA": {
+      "orgao": "05640843000176",
+      "nome": "Subprefeitura Penha"
+    },
+    "PMSP - SUBPREFEITURA PERUS": {
+      "orgao": "05539998000110",
+      "nome": "Subprefeitura Perus/Anhanguera"
+    },
+    "PMSP - SUBPREFEITURA PERUS/ANHANGUERA": {
+      "orgao": "05539998000110",
+      "nome": "Subprefeitura Perus/Anhanguera"
+    },
+    "PMSP - SUBPREFEITURA PINHEIROS": {
+      "orgao": "05649898000147",
+      "nome": "Subprefeitura Pinheiros"
+    },
+    "PMSP - SUBPREFEITURA PIRITUBA - JARAGUA": {
+      "orgao": "05629151000127",
+      "nome": "Subprefeitura Pirituba/Jaraguá"
+    },
+    "PMSP - SUBPREFEITURA PIRITUBA/JARAGUA": {
+      "orgao": "05629151000127",
+      "nome": "Subprefeitura Pirituba/Jaraguá"
+    },
+    "PMSP - SUBPREFEITURA SANTANA/TUCURUVI": {
+      "orgao": "05652348000187",
+      "nome": "Subprefeitura Santana/Tucuruvi"
+    },
+    "PMSP - SUBPREFEITURA SANTO AMARO": {
+      "orgao": "05568649000127",
+      "nome": "Subprefeitura Santo Amaro"
+    },
+    "PMSP - SUBPREFEITURA SAO MATEUS": {
+      "orgao": "05639268000191",
+      "nome": "Subprefeitura São Mateus"
+    },
+    "PMSP - SUBPREFEITURA SAO MIGUEL": {
+      "orgao": "05535758000148",
+      "nome": "Subprefeitura São Miguel Paulista"
+    },
+    "PMSP - SUBPREFEITURA SAPOPEMBA": {
+      "orgao": "19153572000139",
+      "nome": "Subprefeitura Sapopemba"
+    },
+    "PMSP - SUBPREFEITURA VILA MARIA/V. GUILHERME": {
+      "orgao": "05515743000118",
+      "nome": "Subprefeitura Vila Maria/Vila Guilherme"
+    },
+    "PMSP - SUBPREFEITURA VILA MARIANA": {
+      "orgao": "05626770000168",
+      "nome": "Subprefeitura Vila Mariana"
+    },
+    "SECRETARIA MUNICIPAL DE JUSTICA": {
+      "orgao": "04545693000159",
+      "nome": "Secretaria Municipal de Justiça"
+    }
+  }
+}

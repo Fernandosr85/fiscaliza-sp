@@ -32,6 +32,8 @@ import urllib.request
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
+import atribuicao
+
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 DATA_DIR = REPO / "data"
@@ -581,7 +583,8 @@ def safe_cell(value) -> str:
     return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
-CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "fornecedor", "cnpj",
+CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "orgao_atribuido",
+              "orgao_atribuido_nome", "atribuicao", "fornecedor", "cnpj",
               "objeto", "categoria", "tipo", "modalidade", "valor_inicial", "valor_global",
               "valor_empenhado_sof", "valor_liquidado_sof", "valor_pago_sof", "sof_consultado_em",
               "assinatura", "inicio", "fim", "publicacao", "compra", "url"]
@@ -589,15 +592,17 @@ SOF_CSV = {"valor_empenhado_sof": "empenhado", "valor_liquidado_sof": "liquidado
            "valor_pago_sof": "pago", "sof_consultado_em": "em"}
 
 
-def to_csv(records) -> str:
+def to_csv(records, org_names: dict | None = None) -> str:
+    org_names = org_names or {}
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_ALL)
     w.writerow(CSV_FIELDS)
     for r in records:
         sof = r.get("sof") or {}
         found = sof and not sof.get("nao_encontrado")
+        names = {"orgao_atribuido_nome": org_names.get(r.get("orgao_atribuido")) or ""}
         w.writerow([safe_cell((sof.get(SOF_CSV[k]) if found or k == "sof_consultado_em" else None)
-                              if k in SOF_CSV else r.get(k)) for k in CSV_FIELDS])
+                              if k in SOF_CSV else names[k] if k in names else r.get(k)) for k in CSV_FIELDS])
     return "﻿" + buf.getvalue()
 
 
@@ -688,6 +693,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
     else:
         approved, suspended = list(sof_policy), None
     records = sort_records([sanitize_record(r) for r in records])
+    units_without_rule = atribuicao.apply(records, orgs)
     for r in records:
         if r.get("sof"):
             r["sof"] = public_sof(r["sof"], approved)
@@ -705,16 +711,21 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "pagamentos_suspensos": suspended,
         "registros": records,
     }
-    per_org = {}
+    per_org, per_body, by_rule = {}, {}, {}
     for r in records:
         per_org[r["orgao_cnpj"]] = per_org.get(r["orgao_cnpj"], 0) + 1
+        per_body[r["orgao_atribuido"]] = per_body.get(r["orgao_atribuido"], 0) + 1
+        by_rule[r["atribuicao"]] = by_rule.get(r["atribuicao"], 0) + 1
     meta = {
         "gerado_em": dataset["gerado_em"],
         "modo": mode,
         "periodo": period,
         "total": len(records),
         "orgaos_consultados": len(orgs),
-        "contratos_por_orgao": per_org,
+        "contratos_por_orgao": per_org,  # by the CNPJ in the publication (what was consulted)
+        "contratos_por_orgao_atribuido": per_body,  # by the purchasing unit (coletor/unidades.json)
+        "atribuicao": by_rule,
+        "unidades_sem_regra": units_without_rule,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
         "pagamentos_sof": {**sof_coverage(records, approved), "suspenso": suspended},
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,
@@ -724,18 +735,18 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
     write_atomic(out_dir / "contratos.json",
                  json.dumps(dataset, ensure_ascii=False, separators=(",", ":")))
     write_atomic(out_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
-    write_atomic(out_dir / "contratos.csv", to_csv(records))
+    write_atomic(out_dir / "contratos.csv", to_csv(records, org_names))
     write_atomic(out_dir / "novos.xml", to_rss(records, site_url, generated))
     write_atomic(out_dir / "aditivos.xml", rss_feed(
         "Fiscaliza SP · termos aditivos e apostilamentos recentes",
         "Alterações publicadas no PNCP em contratos da Prefeitura de São Paulo: prazo, valor, fornecedor e reajuste.",
         amendment_items(records, site_url), site_url, generated))
-    by_org = {}
+    by_org = {c: [] for c in orgs}  # every monitored body gets a feed, so a stale one is never left behind
     for r in records:
-        by_org.setdefault(r["orgao_cnpj"], []).append(r)
+        by_org.setdefault(r["orgao_atribuido"], []).append(r)
     for cnpj, rows in by_org.items():
         write_atomic(out_dir / "rss" / f"{cnpj}.xml", rss_feed(
-            f"Fiscaliza SP · {org_names.get(cnpj) or rows[0].get('orgao', cnpj)}",
+            f"Fiscaliza SP · {org_names.get(cnpj) or (rows[0].get('orgao') if rows else cnpj)}",
             "Novos contratos deste órgão publicados no PNCP.", contract_items(rows, site_url), site_url, generated))
     return meta
 

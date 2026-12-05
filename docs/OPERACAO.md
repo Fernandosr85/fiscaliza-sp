@@ -85,7 +85,7 @@ Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `pyth
 | [`data/contratos.csv`](../data/contratos.csv) | Planilha (separador `;`, UTF-8 com BOM) |
 | [`data/novos.xml`](../data/novos.xml) | RSS dos 50 contratos publicados mais recentemente |
 | [`data/aditivos.xml`](../data/aditivos.xml) | RSS dos 50 termos aditivos e apostilamentos mais recentes |
-| `data/rss/<CNPJ>.xml` | RSS de cada órgão |
+| `data/rss/<CNPJ>.xml` | RSS de cada órgão (pelo órgão atribuído; todo órgão acompanhado tem um feed, mesmo vazio) |
 | [`data/meta.json`](../data/meta.json) | Resumo da última coleta, pendências e avisos |
 
 ## Privacidade (detalhes técnicos)
@@ -96,3 +96,7 @@ Sem esses segredos, o passo é ignorado. Para ver as mensagens sem enviar: `pyth
 - Pedidos do SP 156 só são usados de forma agregada; endereços individuais não são publicados.
 - **Validação:** planilhas de revisão (que contêm candidatos do SOF com valores), respostas do algoritmo e vereditos não ficam no repositório público; o repositório guarda só o protocolo, as sementes, os hashes de compromisso e, nas rodadas novas, um pacote cifrado. Detalhes em [`VALIDACAO.md`](../VALIDACAO.md).
 - Pedidos de remoção ou correção: [issues](https://github.com/Fernandosr85/fiscaliza-sp/issues).
+
+## Unidades compradoras sem regra
+
+O `meta.json` lista em `unidades_sem_regra` as unidades compradoras que ainda não estão em [`coletor/unidades.json`](../coletor/unidades.json); os registros delas ficam com o CNPJ da publicação (`atribuicao: cnpj`). Para incluir uma unidade: confira no PNCP a que órgão ela pertence, acrescente a entrada com o nome normalizado (veja `coletor/atribuicao.normalize_unit`) e o CNPJ de um órgão de `coletor/orgaos.json`, e rode os testes. Unidades que não se ligam a um único órgão recebem `"orgao": null`. Nunca use correspondência aproximada.
