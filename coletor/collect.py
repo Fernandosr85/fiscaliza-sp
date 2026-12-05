@@ -70,12 +70,55 @@ class OutOfTime(RuntimeError):
     """Raised when the run's time budget is exhausted."""
 
 
+class RateGate:
+    """Pause shared by every client of a run when PNCP answers 429 (too many requests).
+
+    Each 429 sets a common pause (Retry-After when given, otherwise 30 s doubling up to 5 min);
+    a successful answer resets the doubling. All workers wait for the pause before their next call,
+    so a rate limit slows the whole run down instead of being hammered by retries."""
+
+    BASE, CAP = 30.0, 300.0
+
+    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+        import threading
+        self.clock, self.sleep = clock, sleep
+        self.lock = threading.Lock()
+        self.resume_at = 0.0
+        self.streak = 0
+        self.pauses = 0
+        self.paused_seconds = 0.0
+
+    def wait(self, deadline: float | None = None):
+        """Sleep until the common pause ends (never past the run's deadline)."""
+        with self.lock:
+            until = self.resume_at if deadline is None else min(self.resume_at, deadline)
+            delay = until - self.clock()
+        if delay > 0:
+            self.sleep(delay)
+
+    def throttle(self, retry_after: float | None = None):
+        with self.lock:
+            pause = min(max(retry_after or 0.0, self.BASE * 2 ** self.streak), self.CAP)
+            self.streak += 1
+            until = self.clock() + pause
+            if until > self.resume_at:
+                self.paused_seconds += until - max(self.resume_at, self.clock())
+                self.resume_at = until
+                self.pauses += 1
+
+    def ok(self):
+        with self.lock:
+            self.streak = 0
+
+
 class Api:
     """Small PNCP client with retries, polite delay, time budget and a circuit breaker."""
 
     def __init__(self, delay: float = 0.3, opener=urllib.request.urlopen, sleep=time.sleep,
-                 attempts: int = 3, timeout: float = 30, deadline: float | None = None, clock=time.monotonic):
+                 attempts: int = 3, timeout: float = 30, deadline: float | None = None, clock=time.monotonic,
+                 gate: RateGate | None = None):
         self.delay = delay
+        self.gate = gate
         self.opener = opener
         self.sleep = sleep
         self.attempts = attempts
@@ -104,6 +147,10 @@ class Api:
                 raise OutOfTime("tempo máximo da execução atingido")
             if self.requests:
                 self.sleep(self.delay)
+            if self.gate:
+                self.gate.wait(self.deadline)
+                if self.out_of_time():
+                    raise OutOfTime("tempo máximo da execução atingido")
             self.requests += 1
             try:
                 req = urllib.request.Request(url, headers={"Accept": "application/json",
@@ -111,6 +158,8 @@ class Api:
                 with self.opener(req, timeout=self.timeout) as resp:
                     body = b"" if resp.status == 204 else resp.read()
                 self.consecutive_failures = 0
+                if self.gate:
+                    self.gate.ok()
                 return json.loads(body) if body.strip() else None
             except urllib.error.HTTPError as exc:
                 if exc.code in (204, 404):
@@ -122,6 +171,9 @@ class Api:
                 last_error = exc
                 retry_after = exc.headers.get("Retry-After") if exc.headers else None
                 wait = min(float(retry_after), 60) if retry_after and retry_after.isdigit() else 3 * (attempt + 1)
+                if exc.code == 429 and self.gate:  # rate limit: everybody pauses, nobody retries early
+                    self.gate.throttle(float(retry_after) if retry_after and retry_after.isdigit() else None)
+                    wait = 0
             except (OSError, ValueError) as exc:
                 self._count("timeout" if isinstance(exc, TimeoutError) or "timed out" in str(exc)
                             else "json" if isinstance(exc, ValueError) else "rede")
@@ -129,7 +181,8 @@ class Api:
                 wait = 3 * (attempt + 1)
             if attempt + 1 < self.attempts:
                 log(f"  tentativa {attempt + 1} falhou ({last_error}); nova tentativa em {wait:.0f}s")
-                self.sleep(wait)
+                if wait:
+                    self.sleep(wait)
         self.consecutive_failures += 1
         self._count("falha_final")
         raise RuntimeError(f"Falha ao consultar {url}: {last_error}")
@@ -602,24 +655,43 @@ def detail_queue(records, today: dt.date, focus=()) -> list:
     return never + rotate
 
 
+STOP_WINDOW, STOP_FAILURES = 50, 40  # stop the detail step when 40 of the last 50 records failed
+
+
 def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=(), workers: int = 1,
-                delay: float = 0.3, timeout: float = 30, fetch=None, clock=time.monotonic) -> dict:
+                delay: float = 0.3, timeout: float = 30, fetch=None, clock=time.monotonic,
+                gate: RateGate | None = None) -> dict:
     """Fetch details for the queue (in order) into merged; returns the run's measurements.
 
-    With workers > 1 each worker has its own client sharing the deadline, like run_plan."""
+    With workers > 1 each worker has its own client sharing the deadline and one RateGate, like run_plan.
+    The step stops by itself when most recent records fail (PNCP refusing or down): the breaker of a single
+    client never trips under a rate limit, because some calls still get through."""
     import threading
+    from collections import deque
     fetch = fetch or fetch_details
     lock = threading.Lock()
     items = iter(queue)
+    recent = deque(maxlen=STOP_WINDOW)
+    stop = threading.Event()
+    gate = gate or RateGate()
+    if getattr(api, "gate", "absent") is None:
+        api.gate = gate
     m = {"fila_inicial": len(queue), "processados": 0, "com_sucesso": 0, "falhas": 0, "interrompidos": 0,
          "com_arquivos": 0, "arquivos": 0, "com_termos": 0, "termos": 0, "registro_alterado": 0,
-         "por_prioridade": {}, "requisicoes": 0, "erros_por_tipo": {}}
+         "por_prioridade": {}, "requisicoes": 0, "erros_por_tipo": {}, "parada": None}
     started = clock()
+
+    def record_outcome(ok: bool):
+        recent.append(ok)
+        if len(recent) == STOP_WINDOW and recent.count(False) >= STOP_FAILURES and not stop.is_set():
+            stop.set()
+            m["parada"] = f"{recent.count(False)} dos últimos {STOP_WINDOW} registros falharam (PNCP recusando ou fora do ar)"
+            log("detalhes interrompidos:", m["parada"])
 
     def work(client):
         while True:
             with lock:
-                r = next(items, None)
+                r = None if stop.is_set() else next(items, None)
             if r is None or client.out_of_time() or client.unavailable:
                 return
             try:
@@ -633,11 +705,13 @@ def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=
                 with lock:
                     m["processados"] += 1
                     m["falhas"] += 1
+                    record_outcome(False)
                 continue
             with lock:
                 merged[r["id"]] = new
                 m["processados"] += 1
                 m["com_sucesso"] += 1
+                record_outcome(True)
                 g = detail_group(r, today, focus)
                 m["por_prioridade"][g] = m["por_prioridade"].get(g, 0) + 1
                 files, terms = len(new.get("arquivos") or []), len(new.get("termos") or [])
@@ -658,7 +732,7 @@ def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=
                                if v - errors_before.get(k, 0)}
     else:
         from concurrent.futures import ThreadPoolExecutor
-        clients = [Api(delay=delay, timeout=timeout, deadline=api.deadline) for _ in range(workers)]
+        clients = [Api(delay=delay, timeout=timeout, deadline=api.deadline, gate=gate) for _ in range(workers)]
         with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(work, clients))
         if any(c.unavailable for c in clients):
@@ -673,6 +747,8 @@ def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=
     m["por_minuto"] = round(m["processados"] * 60 / seconds, 1)
     m["concluidos_por_minuto"] = round(m["com_sucesso"] * 60 / seconds, 1)
     m["paralelo"] = max(workers, 1)
+    m["pausas_429"] = gate.pauses
+    m["segundos_em_pausa"] = round(gate.paused_seconds, 1)
     return m
 
 

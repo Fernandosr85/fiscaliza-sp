@@ -131,6 +131,66 @@ class ApiErrorCountTests(unittest.TestCase):
         self.assertTrue(api.unavailable)
 
 
+class RateLimitTests(unittest.TestCase):
+    def test_gate_pause_doubles_and_resets(self):
+        now = [0.0]
+        gate = collect.RateGate(clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
+        gate.throttle()
+        self.assertEqual(gate.resume_at, 30)
+        gate.throttle()
+        self.assertEqual(gate.resume_at, 60)        # second 429 in a row: 60 s from now
+        gate.ok()
+        gate.throttle(retry_after=1000)
+        self.assertEqual(gate.resume_at, 300)       # capped at 5 minutes
+        gate.wait(deadline=100)
+        self.assertEqual(now[0], 100)               # never sleeps past the run's deadline
+        self.assertEqual(gate.pauses, 3)
+
+    def test_api_waits_on_the_gate_instead_of_retrying_fast(self):
+        now, slept, answers = [0.0], [], [429, 200]
+
+        def sleep(sec):
+            slept.append(sec)
+            now[0] += sec
+
+        class Resp(io.BytesIO):
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def opener(req, timeout):
+            code = answers.pop(0)
+            if code == 429:
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b""))
+            return Resp(b'{"ok": 1}')
+
+        gate = collect.RateGate(clock=lambda: now[0], sleep=sleep)
+        api = collect.Api(delay=0, opener=opener, sleep=sleep, clock=lambda: now[0], gate=gate)
+        self.assertEqual(api.get("https://pncp.gov.br/x"), {"ok": 1})
+        self.assertIn(30.0, slept)                  # the shared pause, not the 3 s retry
+        self.assertNotIn(3, slept)
+        self.assertEqual((api.errors, gate.streak), ({"429": 1}, 0))
+
+    def test_detail_step_stops_when_most_records_fail(self):
+        records = [rec(i, valor_global=i) for i in range(1, 121)]
+        merged = {r["id"]: r for r in records}
+        m = collect.run_details(collect.detail_queue(merged.values(), TODAY), merged, StubApi(), "2026-12-04", TODAY,
+                                fetch=fake_fetch(fail={r["id"] for r in records}))
+        self.assertEqual((m["processados"], m["falhas"], m["nao_processados"]), (50, 50, 70))
+        self.assertIn("50 dos últimos 50", m["parada"])
+
+    def test_scattered_failures_do_not_stop_it(self):
+        records = [rec(i, valor_global=i) for i in range(1, 121)]
+        merged = {r["id"]: r for r in records}
+        m = collect.run_details(collect.detail_queue(merged.values(), TODAY), merged, StubApi(), "2026-12-04", TODAY,
+                                fetch=fake_fetch(fail={r["id"] for r in records[::2]}))
+        self.assertEqual((m["processados"], m["parada"]), (120, None))
+
+
 class DetailsOnlyTests(unittest.TestCase):
     def test_details_only_keeps_publication_coverage(self):
         from unittest import mock
