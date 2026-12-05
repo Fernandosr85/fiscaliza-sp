@@ -1,0 +1,83 @@
+{
+  "versao": 1,
+  "nota": "Publications of the same contractual obligation found in PNCP, reviewed by hand. No record is ever removed. 'confirmada' requires documentary proof that the records are the same obligation (same contract document, or an unequivocal reference to it); only then the non-reference records stay out of the sums. 'inconclusiva' and 'descartada' have no financial effect. Never key a candidate on the anonymized supplier of a natural person (see coletor/repeticoes.py).",
+  "grupos": [
+    {
+      "grupo": "PR-0001",
+      "situacao": "confirmada",
+      "registros": [
+        "46392114000125-2-001006/2026",
+        "46392114000125-2-000587/2024"
+      ],
+      "canonico": "46392114000125-2-001006/2026",
+      "motivo": "Contrato 621/SME/2026 publicado duas vezes pelo Compras.gov.br, mesma ata e mesma compra; as duas publicações trazem o mesmo arquivo de contrato (TC6212026PLURAL.pdf). Referência: 001006/2026, primeira publicação e com o ano do contrato; 000587/2024 traz o ano 2024 para um contrato assinado em 2026.",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0002",
+      "situacao": "confirmada",
+      "registros": [
+        "49269244000163-2-000131/2026",
+        "49269244000163-2-000191/2026"
+      ],
+      "canonico": "49269244000163-2-000131/2026",
+      "motivo": "Contrato 01645-2026-PE publicado duas vezes, cada vez com uma compra (141 e 223/2026) do mesmo processo SEI; o documento anexado às duas é o mesmo documento SEI (155317870). Referência: 000131/2026, primeira publicação; a segunda repete o documento (arquivo com sufixo 1).",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0003",
+      "situacao": "inconclusiva",
+      "registros": [
+        "13864377000130-2-000281/2026",
+        "13864377000130-2-000285/2026"
+      ],
+      "canonico": null,
+      "motivo": "Mesma compra, número 00038, fornecedor, valor e datas; o contrato está anexado só a 000281/2026 (tipo 'Outros'). Falta prova documental de que 000285/2026 é a mesma obrigação.",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0004",
+      "situacao": "inconclusiva",
+      "registros": [
+        "47109087000101-2-000002/2021",
+        "47109087000101-2-000011/2023"
+      ],
+      "canonico": null,
+      "motivo": "Mesma compra, número 00020, fornecedor, valor e datas; nenhuma das publicações tem arquivo.",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0005",
+      "situacao": "inconclusiva",
+      "registros": [
+        "46392163000168-2-000009/2025",
+        "46392163000168-2-000010/2025"
+      ],
+      "canonico": null,
+      "motivo": "Mesma compra, número 00018, fornecedor, valor e datas; o contrato está anexado só a 000009/2025 (tipo 'Outros').",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0006",
+      "situacao": "descartada",
+      "registros": [
+        "49269244000163-2-000911/2024",
+        "49269244000163-2-000913/2024"
+      ],
+      "canonico": null,
+      "motivo": "Não é repetição: duas pessoas físicas diferentes, editais diferentes e compras diferentes; o mesmo número foi digitado nos dois registros.",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    },
+    {
+      "grupo": "PR-0007",
+      "situacao": "inconclusiva",
+      "registros": [
+        "47109087000101-2-000001/2021",
+        "47109087000101-2-000004/2023"
+      ],
+      "canonico": null,
+      "motivo": "Mesma compra, número 00023, fornecedor e valor; nenhuma publicação tem arquivo e a vigência diverge (fim em 25/10/2024 ou em 26/10/2026).",
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+    }
+  ]
+}

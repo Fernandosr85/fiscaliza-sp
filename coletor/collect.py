@@ -33,6 +33,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 import atribuicao
+import repeticoes
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -705,7 +706,8 @@ def safe_cell(value) -> str:
 
 
 CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "orgao_atribuido",
-              "orgao_atribuido_nome", "atribuicao", "fornecedor", "cnpj",
+              "orgao_atribuido_nome", "atribuicao", "repeticao_grupo", "repeticao_situacao",
+              "repeticao_canonico", "fornecedor", "cnpj",
               "objeto", "categoria", "tipo", "modalidade", "valor_inicial", "valor_global",
               "valor_empenhado_sof", "valor_liquidado_sof", "valor_pago_sof", "sof_consultado_em",
               "assinatura", "inicio", "fim", "publicacao", "compra", "url"]
@@ -721,7 +723,10 @@ def to_csv(records, org_names: dict | None = None) -> str:
     for r in records:
         sof = r.get("sof") or {}
         found = sof and not sof.get("nao_encontrado")
-        names = {"orgao_atribuido_nome": org_names.get(r.get("orgao_atribuido")) or ""}
+        rep = r.get("repeticao") or {}
+        names = {"orgao_atribuido_nome": org_names.get(r.get("orgao_atribuido")) or "",
+                 "repeticao_grupo": rep.get("grupo", ""), "repeticao_situacao": rep.get("situacao", ""),
+                 "repeticao_canonico": rep.get("canonico", "")}
         w.writerow([safe_cell((sof.get(SOF_CSV[k]) if found or k == "sof_consultado_em" else None)
                               if k in SOF_CSV else names[k] if k in names else r.get(k)) for k in CSV_FIELDS])
     return "﻿" + buf.getvalue()
@@ -819,6 +824,8 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         approved, suspended = list(sof_policy), None
     records = sort_records([sanitize_record(r) for r in records])
     units_without_rule = atribuicao.apply(records, orgs)
+    repeated = repeticoes.apply(records)
+    repeated["candidatas_sem_revisao"] = len(repeticoes.candidates(records))
     for r in records:
         if r.get("sof"):
             r["sof"] = public_sof(r["sof"], approved)
@@ -851,6 +858,7 @@ def write_outputs(out_dir: Path, records: list, orgs: dict, mode: str, period: d
         "contratos_por_orgao_atribuido": per_body,  # by the purchasing unit (coletor/unidades.json)
         "atribuicao": by_rule,
         "unidades_sem_regra": units_without_rule,
+        "publicacoes_repetidas": repeated,
         "detalhes_pendentes": sum(1 for r in records if needs_details(r)),
         "pagamentos_sof": {**sof_coverage(records, approved), "suspenso": suspended},
         "publicacao_mais_recente": records[0].get("publicacao") if records else None,

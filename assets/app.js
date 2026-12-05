@@ -249,7 +249,10 @@
       };
       r._v = currentValue(r);
       r._s = state(r);
-      r._x = implausible(r) ? 'implausivel' : '';
+      // A publication confirmed as a copy of the same obligation (coletor/publicacoes_repetidas.json) stays in
+      // the base and in the counts, but only the reference publication's value is summed.
+      const rep = r.repeticao;
+      r._x = implausible(r) ? 'implausivel' : rep?.situacao === 'confirmada' && rep.canonico && rep.canonico !== r.id ? 'publicacao_repetida' : '';
     }
     // A commitment note with the same process and supplier as a contract of the base is usually that
     // contract's own commitment: counted, but its value is not summed twice.
@@ -549,13 +552,14 @@
       const valued = items.filter(x => typeof x.r._v === 'number');
       const total = items.reduce((a, x) => a + summable(x.r), 0);
       const odd = items.filter(x => x.r._x === 'implausivel').length;
+      const copies = items.filter(x => x.r._x === 'publicacao_repetida').length;
       stats.replaceChildren(
         h('div', { class: 'stat' }, h('small', { text: 'Contratos encontrados' }), h('strong', { text: items.length.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Vigentes pelo prazo publicado' }), h('strong', { text: active.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Soma dos valores contratados' }), h('strong', { text: valued.length ? brlShort(total) : '—' }),
           h('em', { text: (() => { const paid = items.filter(x => sofOk(x.r)); return paid.length
             ? `pago até agora: ${brlShort(paid.reduce((a, x) => a + x.r.sof.pago, 0))}, em ${paid.length.toLocaleString('pt-BR')} de ${items.length.toLocaleString('pt-BR')} contrato${items.length > 1 ? 's' : ''} já cruzado${items.length > 1 ? 's' : ''} com o SOF`
-            : `${valued.length} de ${items.length} com valor · não é valor pago${odd ? ` · ${odd} com valor impossível no PNCP, fora da soma` : ''}`; })() })));
+            : `${valued.length} de ${items.length} com valor · não é valor pago${odd ? ` · ${odd} com valor impossível no PNCP, fora da soma` : ''}${copies ? ` · ${copies} ${copies > 1 ? 'publicações repetidas' : 'publicação repetida'} do mesmo contrato, somada${copies > 1 ? 's' : ''} uma vez` : ''}`; })() })));
       heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
       expanded.replaceChildren();
       droppedBox.replaceChildren();
@@ -655,6 +659,20 @@
       a.data ? h('small', { text: 'Publicado em ' + dateBR(a.data) }) : null)));
   }
 
+  // Confirmed repeated publications of the same obligation: shown only for 'confirmada' groups.
+  function linkedPublications(r) {
+    const rep = r.repeticao;
+    if (rep?.situacao !== 'confirmada' || !rep.canonico) return null;
+    const others = DB.registros.filter(x => x !== r && x.repeticao?.grupo === rep.grupo);
+    const isRef = rep.canonico === r.id;
+    return h('div', { class: 'notice info', role: 'note' }, h('b', { text: 'Publicações vinculadas. ' }),
+      'Este instrumento tem mais de uma publicação no PNCP, e a conferência documental mostrou que elas são a mesma obrigação contratual. Os registros originais foram mantidos, mas o valor entra uma única vez nos totais do Fiscaliza SP',
+      isRef ? ', por esta publicação. ' : '. Esta publicação não entra nas somas; a de referência é ',
+      ...(isRef ? ['Outra publicação: '] : []),
+      ...others.flatMap((x, i) => [i ? ', ' : '', h('a', { href: contractHash(x.id), text: x.id })]), '. ',
+      h('a', { href: REPO + '/blob/main/VALIDACAO.md', target: '_blank', rel: 'noopener', text: 'Registro da conferência' }), '.');
+  }
+
   function contractView(id, fromSearch) {
     const r = DB.registros.find(x => x.id === id);
     if (!r) {
@@ -718,6 +736,7 @@
       h('h1', { tabindex: '-1', text: shorten(title, 220) }),
       h('p', { class: 'sub', text: `Contrato nº ${r.numero || '—'} · ${orgName(r)}${r.unidade ? ' · ' + r.unidade : ''}` }),
       r._x === 'implausivel' ? h('div', { class: 'notice', role: 'note', text: 'Valor impossível no PNCP: provavelmente o órgão digitou outro número (por exemplo, o do processo) no campo de valor. Este contrato fica fora de todas as somas do site; confira o valor no documento oficial.' }) : null,
+      linkedPublications(r),
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi' }, h('small', { text: 'Valor global original' }), h('strong', { text: brlShort(original) }), h('em', { text: brl(original) })),
         h('div', { class: 'kpi' }, h('small', { text: 'Valor atualizado' }), h('strong', { text: brlShort(atual) }),
@@ -880,7 +899,7 @@
 
   function panelStats(rows, kind = 'ass') {
     const s = { kind, n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
-      pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0 };
+      pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0, copies: 0 };
     const add = (map, key, v, extra) => {
       const e = map.get(key) || Object.assign({ n: 0, v: 0 }, extra);
       e.n += 1; e.v += v; map.set(key, e);
@@ -889,6 +908,7 @@
       // Counted like any record, but its value stays out of every sum and ranking.
       if (r._x === 'implausivel') { s.flagged.push(r); s.n += 1; add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', 0); continue; }
       if (r._x === 'empenho_do_contrato') s.repeated += 1;
+      if (r._x === 'publicacao_repetida') s.copies += 1;
       const v = summable(r);
       s.n += 1; s.total += v;
       add(s.orgs, orgOf(r), v, { name: orgName(r) });
@@ -1093,6 +1113,7 @@
       !topic ? coverageSection : null,
       h('div', { class: 'panel-notes' },
         s.pf.n ? h('p', null, h('b', { text: 'Pessoas físicas: ' }), `${fmtInt(s.pf.n)} contratos, somando ${brlShort(s.pf.v)}, foram firmados com pessoas físicas. Eles entram nos totais, mas nome e CPF não são publicados neste site, por respeito à LGPD.`) : null,
+        s.copies ? h('p', null, h('b', { text: 'Publicações repetidas: ' }), `${fmtInt(s.copies)} ${s.copies > 1 ? 'registros são cópias' : 'registro é cópia'} de um contrato publicado mais de uma vez no PNCP, conferido em documento. ${s.copies > 1 ? 'Eles entram' : 'Ele entra'} na contagem, mas o valor é somado uma vez só. Casos sem prova documental continuam somados.`) : null,
         s.repeated ? h('p', null, h('b', { text: 'Notas de empenho de contratos: ' }), `${fmtInt(s.repeated)} nota${s.repeated > 1 ? 's' : ''} de empenho ${s.repeated > 1 ? 'têm' : 'tem'} o mesmo processo e o mesmo fornecedor de um contrato da base. Elas entram na contagem, mas o valor não é somado de novo.`) : null,
         s.flagged.length ? h('p', null, h('b', { text: 'Fora das somas: ' }), `${s.flagged.length === 1 ? '1 contrato tem' : fmtInt(s.flagged.length) + ' contratos têm'} valor impossível no PNCP (por exemplo, o número do processo digitado no campo de valor). `,
           ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,
