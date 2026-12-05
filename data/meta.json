@@ -133,7 +133,7 @@
     "registros_ausentes": [],
     "candidatas_sem_revisao": 0
   },
-  "detalhes_pendentes": 22178,
+  "detalhes_pendentes": 22172,
   "pagamentos_sof": {
     "consultados": 23918,
     "em_revisao": 0,
@@ -154,30 +154,31 @@
   "janelas_pendentes": [],
   "erros": [],
   "detalhes_execucao": {
-    "fila_inicial": 23618,
-    "processados": 1440,
-    "com_sucesso": 1440,
-    "falhas": 0,
-    "interrompidos": 0,
-    "com_arquivos": 1097,
-    "arquivos": 1292,
-    "com_termos": 274,
-    "termos": 743,
+    "fila_inicial": 22178,
+    "processados": 7829,
+    "com_sucesso": 6,
+    "falhas": 7823,
+    "interrompidos": 8,
+    "com_arquivos": 3,
+    "arquivos": 3,
+    "com_termos": 2,
+    "termos": 7,
     "registro_alterado": 0,
     "por_prioridade": {
-      "lista": 14,
-      "vigente": 1426
+      "vigente": 6
     },
-    "requisicoes": 5771,
+    "requisicoes": 46990,
     "erros_por_tipo": {
-      "rede": 9,
-      "429": 1,
-      "502": 1
+      "rede": 2,
+      "429": 23475,
+      "falha_final": 7823
     },
-    "nao_processados": 22178,
-    "segundos": 9704.4,
-    "por_minuto": 8.9,
-    "paralelo": 4,
-    "em": "2026-12-04"
+    "nao_processados": 14349,
+    "segundos": 14406.5,
+    "por_minuto": 32.6,
+    "concluidos_por_minuto": 0.0,
+    "paralelo": 8,
+    "em": "2026-12-05",
+    "modo": "somente_detalhes"
   }
 }
