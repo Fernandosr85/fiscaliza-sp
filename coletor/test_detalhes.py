@@ -131,6 +131,39 @@ class ApiErrorCountTests(unittest.TestCase):
         self.assertTrue(api.unavailable)
 
 
+class DetailsOnlyTests(unittest.TestCase):
+    def test_details_only_keeps_publication_coverage(self):
+        from unittest import mock
+        from test_collect import FakeApi
+        base = collect.build_from_sample(json.loads(collect.SAMPLE_FILE.read_text(encoding="utf-8")))[0]
+        todo = {k: v for k, v in base.items() if k not in ("detalhes_em", "detalhes_ref")}
+        todo["id"] = base["id"][:-9] + "000999/2026"
+        pending = [{"cnpj": base["orgao_cnpj"], "inicio": "2024-01-01", "fim": "2024-03-31"}]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            first = collect.write_outputs(out, [base, todo], {}, "pncp", {"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                          collect.DEFAULT_SITE_URL, ["aviso anterior"],
+                                          generated=dt.datetime(2026, 11, 29, 20, 0, tzinfo=dt.timezone.utc),
+                                          pending_windows=pending)
+            api = FakeApi([])  # any publication query would fail loudly: there is no route
+            with mock.patch.object(collect, "fetch_details", fake_fetch()):
+                self.assertEqual(collect.main(["--saida", d, "--somente-detalhes", "--max-detalhes", "10"], api=api), 0)
+            data = json.loads((out / "contratos.json").read_text(encoding="utf-8"))
+            meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(api.calls, [])
+            self.assertEqual((data["periodo"], data["gerado_em"]), ({"inicio": "2021-01-01", "fim": "2026-11-29"},
+                                                                     first["gerado_em"]))
+            self.assertEqual((meta["janelas_pendentes"], meta["erros"]), (pending, ["aviso anterior"]))
+            run = meta["detalhes_execucao"]
+            self.assertEqual((run["modo"], run["com_sucesso"], run["fila_inicial"]), ("somente_detalhes", 1, 1))
+            self.assertTrue(next(r for r in data["registros"] if r["id"] == todo["id"])["detalhes_em"])
+
+    def test_details_only_needs_a_collected_base(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                collect.main(["--saida", d, "--somente-detalhes"], api=StubApi())
+
+
 class MetaTests(unittest.TestCase):
     def test_detail_measurements_reach_meta(self):
         r = collect.build_from_sample(json.loads(collect.SAMPLE_FILE.read_text(encoding="utf-8")))[0]

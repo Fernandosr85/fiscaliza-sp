@@ -31,9 +31,13 @@ on:
         required: false
         default: "30"
       paralelo:
-        description: "Órgãos consultados ao mesmo tempo"
+        description: "Órgãos (ou contratos, nos detalhes) consultados ao mesmo tempo"
         required: false
         default: "1"
+      somente_detalhes:
+        description: "sim = não consulta publicações novas nem o SOF; só a fila de aditivos e documentos"
+        required: false
+        default: "nao"
 
 permissions:
   contents: write
@@ -80,14 +84,22 @@ jobs:
           JANELA: ${{ github.event.inputs.janela_dias || '90' }}
           TIMEOUT: ${{ github.event.inputs.timeout || '30' }}
           PARALELO: ${{ github.event.inputs.paralelo || '1' }}
+          SOMENTE_DETALHES: ${{ github.event.inputs.somente_detalhes || 'nao' }}
           FISCALIZA_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           # Stop and save after 200 min so a slow or unstable PNCP never loses the whole run (job limit: 300 min).
+          # A details-only run skips the SOF step, so it can use 240 min.
           for v in "$DESCOBRIR" "$JANELA" "$TIMEOUT" "$MAX_DETALHES" "$PARALELO"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Entrada inválida: $v" >&2; exit 1; }; done
-          args=(--descobrir-dias "$DESCOBRIR" --janela-dias "$JANELA" --timeout "$TIMEOUT" --paralelo "$PARALELO" --max-detalhes "$MAX_DETALHES" --tempo-max 200)
-          if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
+          [[ "$SOMENTE_DETALHES" =~ ^(sim|nao)$ ]] || { echo "Entrada inválida: $SOMENTE_DETALHES" >&2; exit 1; }
+          if [ "$SOMENTE_DETALHES" = "sim" ]; then
+            args=(--somente-detalhes --timeout "$TIMEOUT" --paralelo "$PARALELO" --max-detalhes "$MAX_DETALHES" --tempo-max 240)
+          else
+            args=(--descobrir-dias "$DESCOBRIR" --janela-dias "$JANELA" --timeout "$TIMEOUT" --paralelo "$PARALELO" --max-detalhes "$MAX_DETALHES" --tempo-max 200)
+            if [ -n "$INICIO" ]; then args+=(--inicio "$INICIO"); fi
+          fi
           python coletor/collect.py "${args[@]}"
       - name: Cruzar com pagamentos do SOF (Prefeitura)
+        if: github.event.inputs.somente_detalhes != 'sim'
         env:
           SOF_CONSUMER_KEY: ${{ secrets.SOF_CONSUMER_KEY }}
           SOF_CONSUMER_SECRET: ${{ secrets.SOF_CONSUMER_SECRET }}

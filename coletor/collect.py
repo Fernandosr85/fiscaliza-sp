@@ -1038,6 +1038,8 @@ def parse_args(argv=None):
                    help="tamanho das janelas de publicação (janelas que falham são divididas ao meio)")
     p.add_argument("--timeout", type=float, default=30, help="tempo máximo de cada requisição, em segundos")
     p.add_argument("--paralelo", type=int, default=1, help="órgãos consultados ao mesmo tempo")
+    p.add_argument("--somente-detalhes", action="store_true",
+                   help="não consulta publicações novas: só a fila de detalhes da base existente")
     p.add_argument("--tempo-max", type=float, default=0,
                    help="minutos de trabalho antes de salvar e encerrar (0 = sem limite)")
     p.add_argument("--saida", type=Path, default=DATA_DIR)
@@ -1065,6 +1067,8 @@ def main(argv=None, api: Api | None = None) -> int:
     api = api or Api(delay=a.atraso, timeout=a.timeout)
     if a.tempo_max > 0 and api.deadline is None:
         api.deadline = api.clock() + a.tempo_max * 60
+    if a.somente_detalhes:
+        return details_only(a, api, orgs, site_url, injected)
     end = a.fim or today_sp()
     existing = {} if a.substituir else load_dataset(a.saida / "contratos.json")
     base = {} if existing.get("modo") != "pncp" else {r["id"]: r for r in existing.get("registros", [])}
@@ -1173,6 +1177,38 @@ def main(argv=None, api: Api | None = None) -> int:
                          pending_windows=failed, extra_meta={"detalhes_execucao": detail_run})
     log(f"Concluído: {meta['total']} contratos, {meta['detalhes_pendentes']} com detalhes pendentes, "
         f"{api.requests} requisições, {len(errors)} avisos.")
+    return 0
+
+
+def details_only(a, api: Api, orgs: dict, site_url: str, injected: bool) -> int:
+    """Work through the detail queue of the existing base without consulting new publications.
+
+    The publication coverage does not move, so the period, the pending windows and the base date
+    (gerado_em, shown as 'Base atualizada em') stay as they were; only details change."""
+    existing = load_dataset(a.saida / "contratos.json")
+    if existing.get("modo") != "pncp" or not existing.get("registros"):
+        raise SystemExit("--somente-detalhes precisa de uma base do PNCP já coletada.")
+    previous_meta = load_dataset(a.saida / "meta.json")
+    merged = {r["id"]: r for r in existing["registros"]}
+    focus = priority_ids()
+    today = today_sp()
+    pending = detail_queue(merged.values(), today, focus)[: max(a.max_detalhes, 0)]
+    detail_run = run_details(pending, merged, api, today.isoformat(), today, focus,
+                             workers=1 if injected else a.paralelo, delay=a.atraso, timeout=a.timeout)
+    detail_run.update({"em": today.isoformat(), "modo": "somente_detalhes"})
+    log("detalhes:", json.dumps(detail_run, ensure_ascii=False))
+    errors = list(previous_meta.get("erros") or [])
+    if api.unavailable:
+        errors.append("PNCP instável: detalhes interrompidos; o restante fica para a próxima execução")
+    try:
+        generated = dt.datetime.fromisoformat(existing["gerado_em"])
+    except (KeyError, TypeError, ValueError):
+        generated = None
+    meta = write_outputs(a.saida, list(merged.values()), orgs, "pncp", existing.get("periodo") or {}, site_url,
+                         errors, generated=generated, pending_windows=previous_meta.get("janelas_pendentes") or [],
+                         extra_meta={"detalhes_execucao": detail_run})
+    log(f"Concluído (só detalhes): {detail_run['com_sucesso']} registros detalhados, "
+        f"{meta['detalhes_pendentes']} ainda pendentes, {api.requests} requisições.")
     return 0
 
 
