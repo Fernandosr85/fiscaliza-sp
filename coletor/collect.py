@@ -671,6 +671,7 @@ def run_details(queue, merged: dict, api: Api, when: str, today: dt.date, focus=
     seconds = max(clock() - started, 1e-9)
     m["segundos"] = round(seconds, 1)
     m["por_minuto"] = round(m["processados"] * 60 / seconds, 1)
+    m["concluidos_por_minuto"] = round(m["com_sucesso"] * 60 / seconds, 1)
     m["paralelo"] = max(workers, 1)
     return m
 
@@ -707,7 +708,7 @@ def safe_cell(value) -> str:
 
 CSV_FIELDS = ["id", "numero", "processo", "orgao", "orgao_cnpj", "unidade", "orgao_atribuido",
               "orgao_atribuido_nome", "atribuicao", "repeticao_grupo", "repeticao_situacao",
-              "repeticao_canonico", "fornecedor", "cnpj",
+              "repeticao_canonico", "repeticao_soma", "fornecedor", "cnpj",
               "objeto", "categoria", "tipo", "modalidade", "valor_inicial", "valor_global",
               "valor_empenhado_sof", "valor_liquidado_sof", "valor_pago_sof", "sof_consultado_em",
               "assinatura", "inicio", "fim", "publicacao", "compra", "url"]
@@ -726,7 +727,9 @@ def to_csv(records, org_names: dict | None = None) -> str:
         rep = r.get("repeticao") or {}
         names = {"orgao_atribuido_nome": org_names.get(r.get("orgao_atribuido")) or "",
                  "repeticao_grupo": rep.get("grupo", ""), "repeticao_situacao": rep.get("situacao", ""),
-                 "repeticao_canonico": rep.get("canonico", "")}
+                 "repeticao_canonico": rep.get("canonico", ""),
+                 # Only copies in a confirmed group stay out of the site's sums.
+                 "repeticao_soma": "" if not rep else "nao" if rep.get("canonico") not in (None, r.get("id")) else "sim"}
         w.writerow([safe_cell((sof.get(SOF_CSV[k]) if found or k == "sof_consultado_em" else None)
                               if k in SOF_CSV else names[k] if k in names else r.get(k)) for k in CSV_FIELDS])
     return "﻿" + buf.getvalue()

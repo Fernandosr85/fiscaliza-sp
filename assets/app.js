@@ -350,7 +350,7 @@
         h('div', null, badge(r), r.termos?.length ? h('span', { class: 'tag', text: r.termos.length + (r.termos.length > 1 ? ' termos' : ' termo') }) : null,
           r.modalidade ? h('span', { class: 'tag', text: r.modalidade }) : null),
         h('div', { class: 'value' }, h('strong', { text: brlShort(r._v) }),
-          h('small', { text: r._x === 'implausivel' ? 'valor impossível no PNCP' : addVal ? 'valor atualizado' : 'valor global' }))),
+          h('small', { text: r._x === 'implausivel' ? 'valor impossível no PNCP' : r._x === 'publicacao_repetida' ? 'publicação repetida: valor contado na de referência' : addVal ? 'valor atualizado' : 'valor global' }))),
       h('h3', { class: 'clamp' }, link),
       h('p', { class: 'meta' }, h('b', { text: r.fornecedor || 'Fornecedor não informado' }), r.cnpj ? ' · CNPJ ' + fmtCNPJ(r.cnpj) : ''),
       h('p', { class: 'meta', text: [orgName(r), r.unidade].filter(Boolean).join(' · ') }),
@@ -552,20 +552,30 @@
       const valued = items.filter(x => typeof x.r._v === 'number');
       const total = items.reduce((a, x) => a + summable(x.r), 0);
       const odd = items.filter(x => x.r._x === 'implausivel').length;
-      const copies = items.filter(x => x.r._x === 'publicacao_repetida').length;
+      // A copy is never summed. When its reference publication is outside these results, say where its value is.
+      const shown = new Set(items.map(x => x.r.id));
+      const copyRows = items.filter(x => x.r._x === 'publicacao_repetida');
+      const copies = copyRows.filter(x => shown.has(x.r.repeticao.canonico)).length;
+      const isolated = copyRows.filter(x => !shown.has(x.r.repeticao.canonico)).map(x => x.r);
       stats.replaceChildren(
         h('div', { class: 'stat' }, h('small', { text: 'Contratos encontrados' }), h('strong', { text: items.length.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Vigentes pelo prazo publicado' }), h('strong', { text: active.toLocaleString('pt-BR') })),
         h('div', { class: 'stat' }, h('small', { text: 'Soma dos valores contratados' }), h('strong', { text: valued.length ? brlShort(total) : '—' }),
           h('em', { text: (() => { const paid = items.filter(x => sofOk(x.r)); return paid.length
             ? `pago até agora: ${brlShort(paid.reduce((a, x) => a + x.r.sof.pago, 0))}, em ${paid.length.toLocaleString('pt-BR')} de ${items.length.toLocaleString('pt-BR')} contrato${items.length > 1 ? 's' : ''} já cruzado${items.length > 1 ? 's' : ''} com o SOF`
-            : `${valued.length} de ${items.length} com valor · não é valor pago${odd ? ` · ${odd} com valor impossível no PNCP, fora da soma` : ''}${copies ? ` · ${copies} ${copies > 1 ? 'publicações repetidas' : 'publicação repetida'} do mesmo contrato, somada${copies > 1 ? 's' : ''} uma vez` : ''}`; })() })));
+            : `${valued.length} de ${items.length} com valor · não é valor pago${odd ? ` · ${odd} com valor impossível no PNCP, fora da soma` : ''}${copies ? ` · ${copies} ${copies > 1 ? 'publicações repetidas' : 'publicação repetida'} do mesmo contrato, somada${copies > 1 ? 's' : ''} uma vez` : ''}${isolated.length ? ` · ${isolated.length} publicação repetida com valor contado na de referência, fora deste resultado` : ''}`; })() })));
       heading.textContent = p.q ? `Resultados para “${shorten(p.q, 40)}”` : (p.v || p.o || p.a ? 'Contratos filtrados' : 'Publicados mais recentemente');
       expanded.replaceChildren();
       droppedBox.replaceChildren();
       panelBtn.href = panelHash(p);
       const orgNote = orgCoverageNotice(p.o);
       if (orgNote) droppedBox.append(orgNote);
+      if (isolated.length) {
+        droppedBox.append(h('div', { class: 'notice', role: 'note' }, h('b', { text: 'Publicação repetida. ' }),
+          ...isolated.slice(0, 3).flatMap((r, i) => [i ? ' ' : '', 'O valor de ', h('a', { href: contractHash(r.id), text: r.numero || r.id }),
+            ' está contado na publicação de referência do mesmo contrato, ', h('a', { href: contractHash(r.repeticao.canonico), text: r.repeticao.canonico }), ', que não está neste resultado.']),
+          isolated.length > 3 ? ` E mais ${isolated.length - 3}.` : '', ' Por isso ele não entra na soma acima.'));
+      }
       if (P.dropped && items.length) {
         droppedBox.append(h('div', { class: 'notice', role: 'note' }, 'Nenhum contrato traz também ', h('b', { text: '“' + P.dropped.join(' ') + '”' }),
           '. Mostramos os contratos do assunto pesquisado sem essa palavra. A base não tem localização: bairros e regiões só aparecem quando estão escritos no contrato.'));
@@ -899,7 +909,7 @@
 
   function panelStats(rows, kind = 'ass') {
     const s = { kind, n: 0, total: 0, orgs: new Map(), sups: new Map(), years: new Map(), cats: new Map(), kinds: new Map(),
-      pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0, copies: 0 };
+      pf: { n: 0, v: 0 }, flagged: [], top: [], repeated: 0, copyRows: [] };
     const add = (map, key, v, extra) => {
       const e = map.get(key) || Object.assign({ n: 0, v: 0 }, extra);
       e.n += 1; e.v += v; map.set(key, e);
@@ -908,7 +918,7 @@
       // Counted like any record, but its value stays out of every sum and ranking.
       if (r._x === 'implausivel') { s.flagged.push(r); s.n += 1; add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', 0); continue; }
       if (r._x === 'empenho_do_contrato') s.repeated += 1;
-      if (r._x === 'publicacao_repetida') s.copies += 1;
+      if (r._x === 'publicacao_repetida') s.copyRows.push(r);
       const v = summable(r);
       s.n += 1; s.total += v;
       add(s.orgs, orgOf(r), v, { name: orgName(r) });
@@ -1113,7 +1123,13 @@
       !topic ? coverageSection : null,
       h('div', { class: 'panel-notes' },
         s.pf.n ? h('p', null, h('b', { text: 'Pessoas físicas: ' }), `${fmtInt(s.pf.n)} contratos, somando ${brlShort(s.pf.v)}, foram firmados com pessoas físicas. Eles entram nos totais, mas nome e CPF não são publicados neste site, por respeito à LGPD.`) : null,
-        s.copies ? h('p', null, h('b', { text: 'Publicações repetidas: ' }), `${fmtInt(s.copies)} ${s.copies > 1 ? 'registros são cópias' : 'registro é cópia'} de um contrato publicado mais de uma vez no PNCP, conferido em documento. ${s.copies > 1 ? 'Eles entram' : 'Ele entra'} na contagem, mas o valor é somado uma vez só. Casos sem prova documental continuam somados.`) : null,
+        s.copyRows.length ? (() => {
+          const ids = new Set(rows.map(r => r.id));
+          const outside = s.copyRows.filter(r => !ids.has(r.repeticao.canonico)).length;
+          const n = s.copyRows.length;
+          return h('p', null, h('b', { text: 'Publicações repetidas: ' }), `${fmtInt(n)} ${n > 1 ? 'registros são cópias' : 'registro é cópia'} de um contrato publicado mais de uma vez no PNCP, conferido em documento. ${n > 1 ? 'Eles entram' : 'Ele entra'} na contagem, mas o valor é somado uma vez só, pela publicação de referência`
+            + (outside ? ` (em ${fmtInt(outside)} caso${outside > 1 ? 's' : ''}, a referência está fora destes filtros e o valor fica com ela)` : '') + '. Casos sem prova documental continuam somados.');
+        })() : null,
         s.repeated ? h('p', null, h('b', { text: 'Notas de empenho de contratos: ' }), `${fmtInt(s.repeated)} nota${s.repeated > 1 ? 's' : ''} de empenho ${s.repeated > 1 ? 'têm' : 'tem'} o mesmo processo e o mesmo fornecedor de um contrato da base. Elas entram na contagem, mas o valor não é somado de novo.`) : null,
         s.flagged.length ? h('p', null, h('b', { text: 'Fora das somas: ' }), `${s.flagged.length === 1 ? '1 contrato tem' : fmtInt(s.flagged.length) + ' contratos têm'} valor impossível no PNCP (por exemplo, o número do processo digitado no campo de valor). `,
           ...s.flagged.slice(0, 5).flatMap((r, i) => [i ? ', ' : '', h('a', { href: contractHash(r.id), text: `${r.numero || r.id} (${brlShort(r._v)})` })]), '.') : null,

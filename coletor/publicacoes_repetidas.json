@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "nota": "Publications of the same contractual obligation found in PNCP, reviewed by hand. No record is ever removed. 'confirmada' requires documentary proof that the records are the same obligation (same contract document, or an unequivocal reference to it); only then the non-reference records stay out of the sums. 'inconclusiva' and 'descartada' have no financial effect. Never key a candidate on the anonymized supplier of a natural person (see coletor/repeticoes.py).",
+  "nota": "Publications of the same contractual obligation found in PNCP, reviewed by hand. No record is ever removed. 'confirmada' requires documentary proof that the records are the same obligation (same contract document, or an unequivocal reference to it); only then the non-reference records stay out of the sums. 'inconclusiva' and 'descartada' have no financial effect. Never key a candidate on the anonymized supplier of a natural person (see coletor/repeticoes.py). Each group keeps the decision fields of its members as checked ('conferido'); if PNCP later changes any of them, the group goes to 'em_revisao' and has no financial effect until it is checked again. New files or amendments do not trigger a review.",
   "grupos": [
     {
       "grupo": "PR-0001",
@@ -11,7 +11,36 @@
       ],
       "canonico": "46392114000125-2-001006/2026",
       "motivo": "Contrato 621/SME/2026 publicado duas vezes pelo Compras.gov.br, mesma ata e mesma compra; as duas publicações trazem o mesmo arquivo de contrato (TC6212026PLURAL.pdf). Referência: 001006/2026, primeira publicação e com o ano do contrato; 000587/2024 traz o ano 2024 para um contrato assinado em 2026.",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "46392114000125-2-001006/2026": {
+          "orgao_cnpj": "46392114000125",
+          "numero": "621/SME/2026",
+          "processo": "6016.2026/0099745-9",
+          "cnpj": "03858331000155",
+          "compra": "46392114000125-1-000935/2025",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 1658243.6,
+          "valor_global": 1658243.6,
+          "assinatura": "2026-09-23",
+          "inicio": "2026-09-23",
+          "fim": "2027-09-22"
+        },
+        "46392114000125-2-000587/2024": {
+          "orgao_cnpj": "46392114000125",
+          "numero": "621/SME/2026",
+          "processo": "6016.2026/0099745-9",
+          "cnpj": "03858331000155",
+          "compra": "46392114000125-1-000935/2025",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 1658243.6,
+          "valor_global": 1658243.6,
+          "assinatura": "2026-09-23",
+          "inicio": "2026-09-23",
+          "fim": "2027-09-22"
+        }
+      }
     },
     {
       "grupo": "PR-0002",
@@ -22,7 +51,36 @@
       ],
       "canonico": "49269244000163-2-000131/2026",
       "motivo": "Contrato 01645-2026-PE publicado duas vezes, cada vez com uma compra (141 e 223/2026) do mesmo processo SEI; o documento anexado às duas é o mesmo documento SEI (155317870). Referência: 000131/2026, primeira publicação; a segunda repete o documento (arquivo com sufixo 1).",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "49269244000163-2-000131/2026": {
+          "orgao_cnpj": "49269244000163",
+          "numero": "01645-2026-PE",
+          "processo": "6025.2026/0006966-6",
+          "cnpj": "25434409000147",
+          "compra": "49269244000163-1-000141/2026",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 5500.0,
+          "valor_global": 5500.0,
+          "assinatura": "2026-04-27",
+          "inicio": "2026-06-30",
+          "fim": "2026-07-01"
+        },
+        "49269244000163-2-000191/2026": {
+          "orgao_cnpj": "49269244000163",
+          "numero": "01645-2026-PE",
+          "processo": "6025.2026/0006966-6",
+          "cnpj": "25434409000147",
+          "compra": "49269244000163-1-000223/2026",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 5500.0,
+          "valor_global": 5500.0,
+          "assinatura": "2026-04-27",
+          "inicio": "2026-06-30",
+          "fim": "2026-07-01"
+        }
+      }
     },
     {
       "grupo": "PR-0003",
@@ -33,7 +91,36 @@
       ],
       "canonico": null,
       "motivo": "Mesma compra, número 00038, fornecedor, valor e datas; o contrato está anexado só a 000281/2026 (tipo 'Outros'). Falta prova documental de que 000285/2026 é a mesma obrigação.",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "13864377000130-2-000281/2026": {
+          "orgao_cnpj": "13864377000130",
+          "numero": "00038",
+          "processo": "6018.2025/0113479-8",
+          "cnpj": "12183911000180",
+          "compra": "13864377000130-1-000189/2026",
+          "tipo": "Outros",
+          "valor_inicial": 77768.76,
+          "valor_global": 77768.76,
+          "assinatura": "2026-03-26",
+          "inicio": "2026-03-26",
+          "fim": "2027-03-26"
+        },
+        "13864377000130-2-000285/2026": {
+          "orgao_cnpj": "13864377000130",
+          "numero": "00038",
+          "processo": "6018.2025/0113479-8",
+          "cnpj": "12183911000180",
+          "compra": "13864377000130-1-000189/2026",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 77768.76,
+          "valor_global": 77768.76,
+          "assinatura": "2026-03-26",
+          "inicio": "2026-03-26",
+          "fim": "2027-03-26"
+        }
+      }
     },
     {
       "grupo": "PR-0004",
@@ -44,7 +131,36 @@
       ],
       "canonico": null,
       "motivo": "Mesma compra, número 00020, fornecedor, valor e datas; nenhuma das publicações tem arquivo.",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "47109087000101-2-000002/2021": {
+          "orgao_cnpj": "47109087000101",
+          "numero": "00020",
+          "processo": "6310.2023/0003170-0",
+          "cnpj": "48549331000101",
+          "compra": "47109087000101-1-000001/2023",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 16500.0,
+          "valor_global": 16500.0,
+          "assinatura": "2023-09-11",
+          "inicio": "2023-09-11",
+          "fim": "2024-09-10"
+        },
+        "47109087000101-2-000011/2023": {
+          "orgao_cnpj": "47109087000101",
+          "numero": "00020",
+          "processo": "6310.2023/0003170-0",
+          "cnpj": "48549331000101",
+          "compra": "47109087000101-1-000001/2023",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 16500.0,
+          "valor_global": 16500.0,
+          "assinatura": "2023-09-11",
+          "inicio": "2023-09-11",
+          "fim": "2024-09-10"
+        }
+      }
     },
     {
       "grupo": "PR-0005",
@@ -55,7 +171,36 @@
       ],
       "canonico": null,
       "motivo": "Mesma compra, número 00018, fornecedor, valor e datas; o contrato está anexado só a 000009/2025 (tipo 'Outros').",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "46392163000168-2-000009/2025": {
+          "orgao_cnpj": "46392163000168",
+          "numero": "00018",
+          "processo": "6023.2025/0001944-5",
+          "cnpj": "55935152000178",
+          "compra": "46392163000168-1-000028/2025",
+          "tipo": "Outros",
+          "valor_inicial": 1085.0,
+          "valor_global": 1085.0,
+          "assinatura": "2025-12-11",
+          "inicio": "2025-12-11",
+          "fim": "2026-12-10"
+        },
+        "46392163000168-2-000010/2025": {
+          "orgao_cnpj": "46392163000168",
+          "numero": "00018",
+          "processo": "6023.2025/0001944-5",
+          "cnpj": "55935152000178",
+          "compra": "46392163000168-1-000028/2025",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 1085.0,
+          "valor_global": 1085.0,
+          "assinatura": "2025-12-11",
+          "inicio": "2025-12-11",
+          "fim": "2026-12-10"
+        }
+      }
     },
     {
       "grupo": "PR-0006",
@@ -66,7 +211,36 @@
       ],
       "canonico": null,
       "motivo": "Não é repetição: duas pessoas físicas diferentes, editais diferentes e compras diferentes; o mesmo número foi digitado nos dois registros.",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "49269244000163-2-000911/2024": {
+          "orgao_cnpj": "49269244000163",
+          "numero": "107526460",
+          "processo": "6025.2024/0013528-2",
+          "cnpj": null,
+          "compra": "49269244000163-1-000987/2024",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 6000.0,
+          "valor_global": 6000.0,
+          "assinatura": "2024-08-06",
+          "inicio": "2024-08-06",
+          "fim": "2024-09-05"
+        },
+        "49269244000163-2-000913/2024": {
+          "orgao_cnpj": "49269244000163",
+          "numero": "107526460",
+          "processo": "6025.2024/0013528-2",
+          "cnpj": null,
+          "compra": "49269244000163-1-000989/2024",
+          "tipo": "Empenho",
+          "valor_inicial": 6000.0,
+          "valor_global": 6000.0,
+          "assinatura": "2024-08-06",
+          "inicio": "2024-08-06",
+          "fim": "2024-09-05"
+        }
+      }
     },
     {
       "grupo": "PR-0007",
@@ -77,7 +251,49 @@
       ],
       "canonico": null,
       "motivo": "Mesma compra, número 00023, fornecedor e valor; nenhuma publicação tem arquivo e a vigência diverge (fim em 25/10/2024 ou em 26/10/2026).",
-      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)"
+      "validacao": "VALIDACAO.md, seção 6, 2026-12-04 (validação dos 7 pares e decisão do responsável)",
+      "conferido_em": "2026-12-04",
+      "conferido": {
+        "47109087000101-2-000001/2021": {
+          "orgao_cnpj": "47109087000101",
+          "numero": "00023",
+          "processo": "63102.023000/0254-41",
+          "cnpj": "22261093000140",
+          "compra": "47109087000101-1-000024/2023",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 1845000.0,
+          "valor_global": 1845000.0,
+          "assinatura": "2023-10-23",
+          "inicio": "2023-10-27",
+          "fim": "2026-10-26"
+        },
+        "47109087000101-2-000004/2023": {
+          "orgao_cnpj": "47109087000101",
+          "numero": "00023",
+          "processo": "6310.2023/0002544-1",
+          "cnpj": "22261093000140",
+          "compra": "47109087000101-1-000024/2023",
+          "tipo": "Contrato (termo inicial)",
+          "valor_inicial": 1845000.0,
+          "valor_global": 1845000.0,
+          "assinatura": "2023-10-23",
+          "inicio": "2023-10-26",
+          "fim": "2024-10-25"
+        }
+      }
     }
+  ],
+  "campos_conferidos": [
+    "orgao_cnpj",
+    "numero",
+    "processo",
+    "cnpj",
+    "compra",
+    "tipo",
+    "valor_inicial",
+    "valor_global",
+    "assinatura",
+    "inicio",
+    "fim"
   ]
 }

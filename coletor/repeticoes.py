@@ -7,6 +7,10 @@ each member gets a 'repeticao' field
    "canonico": <reference id or null>, "validacao": <ledger reference>}
 
 and only the non-reference members of a 'confirmada' group stay out of the sums (on the site).
+Each group keeps the decision fields of its members as checked ('conferido'). If PNCP later changes
+one of them, the group's effective status becomes 'em_revisao' (no financial effect) and meta.json
+lists it, so a decision that was right never turns wrong silently. Files and amendments are not
+decision fields: a new attachment does not reopen a group.
 'candidates' finds new groups for review; it never keys on a natural person, whose supplier is not
 published and so would make different contracts look alike.
 """
@@ -18,6 +22,8 @@ from pathlib import Path
 
 TABLE_FILE = Path(__file__).with_name("publicacoes_repetidas.json")
 STATUSES = ("confirmada", "inconclusiva", "descartada")
+DECISION_FIELDS = ("orgao_cnpj", "numero", "processo", "cnpj", "compra", "tipo", "valor_inicial", "valor_global",
+                   "assinatura", "inicio", "fim")
 
 
 def load_groups(path: Path | None = None) -> list:
@@ -43,11 +49,18 @@ def check(groups) -> list:
             problems.append(f"{name}: só grupo confirmado tem registro de referência")
         if not g.get("validacao"):
             problems.append(f"{name}: sem referência à validação")
+        if set(g.get("conferido") or {}) != set(members):
+            problems.append(f"{name}: campos conferidos ausentes para algum registro")
         for m in members:
             if m in seen:
                 problems.append(f"{name}: {m} está em mais de um grupo")
             seen.add(m)
     return problems
+
+
+def changed_fields(record: dict, checked: dict) -> list:
+    """Decision fields whose current value differs from the one checked by hand."""
+    return [k for k in DECISION_FIELDS if k in checked and record.get(k) != checked[k]]
 
 
 def apply(records, groups: list | None = None) -> dict:
@@ -56,12 +69,20 @@ def apply(records, groups: list | None = None) -> dict:
     by_id = {r.get("id"): r for r in records}
     for r in records:
         r.pop("repeticao", None)
-    out = {"confirmadas": 0, "inconclusivas": 0, "descartadas": 0, "registros_fora_da_soma": 0,
+    out = {"confirmadas": 0, "inconclusivas": 0, "descartadas": 0, "em_revisao": [], "registros_fora_da_soma": 0,
            "valor_fora_da_soma": 0.0, "registros_ausentes": []}
     for g in groups:
         status = g.get("situacao")
-        out[{"confirmada": "confirmadas", "inconclusiva": "inconclusivas", "descartada": "descartadas"}[status]] += 1
-        tag = {"grupo": g["grupo"], "situacao": status, "canonico": g.get("canonico"), "validacao": g.get("validacao")}
+        changes = {m: changed_fields(by_id[m], (g.get("conferido") or {}).get(m) or {})
+                   for m in g["registros"] if m in by_id}
+        changes = {m: f for m, f in changes.items() if f}
+        if changes:  # the source changed after the check: no financial effect until a new review
+            out["em_revisao"].append({"grupo": g["grupo"], "situacao_conferida": status, "alteracoes": changes})
+            status = "em_revisao"
+        else:
+            out[{"confirmada": "confirmadas", "inconclusiva": "inconclusivas", "descartada": "descartadas"}[status]] += 1
+        tag = {"grupo": g["grupo"], "situacao": status,
+               "canonico": g.get("canonico") if status == "confirmada" else None, "validacao": g.get("validacao")}
         for m in g["registros"]:
             r = by_id.get(m)
             if r is None:
