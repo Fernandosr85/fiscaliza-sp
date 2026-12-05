@@ -881,7 +881,8 @@
       e.n += 1; e.v += v; map.set(key, e);
     };
     for (const r of rows) {
-      if (r._x === 'implausivel') { s.flagged.push(r); continue; }
+      // Counted like any record, but its value stays out of every sum and ranking.
+      if (r._x === 'implausivel') { s.flagged.push(r); s.n += 1; add(s.kinds, isNote(r) ? 'Nota de empenho' : 'Contrato', 0); continue; }
       if (r._x === 'empenho_do_contrato') s.repeated += 1;
       const v = summable(r);
       s.n += 1; s.total += v;
